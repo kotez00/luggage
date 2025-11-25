@@ -1,3 +1,28 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "qr-code",
+      "description": "A placeholder QR code",
+      "imageUrl": "https://images.unsplash.com/photo-1608226929629-b11e58cbd36b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8cXIlMjBjb2RlfGVufDB8fHx8MTc2Mzk3NTM5NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "qr code"
+    },
+    {
+      "id": "user-avatar-1",
+      "description": "User avatar placeholder",
+      "imageUrl": "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxwZXJzb24lMjBwb3J0cmFpdHxlbnwwfHx8fDE3NjQwMzQxODB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "person portrait"
+    },
+    {
+      "id": "luggage-1",
+      "description": "A blue suitcase",
+      "imageUrl": "https://images.unsplash.com/photo-1714235058879-5096f5174bb4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxzdWl0Y2FzZSUyMGx1Z2dhZ2V8ZW58MHx8fHwxNzY0MDcyNjAzfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "suitcase luggage"
+    },
+    {
+      "id": "luggage-2",
+      "description": "A black backpack",
+      "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxiYWNrcGFja3xlbnwwfHx8fDE3NjM5NzM3ODF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "backpack"
+    }
+  ]
 }

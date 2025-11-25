@@ -1,0 +1,201 @@
+'use client';
+
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import Image from 'next/image';
+import { useToast } from '@/hooks/use-toast';
+import { CheckCircle } from 'lucide-react';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+
+const formSchema = z.object({
+  description: z.string().min(10, 'Description must be at least 10 characters.'),
+  weight: z.coerce.number().min(0.1, 'Weight must be a positive number.'),
+  length: z.coerce.number().min(1, 'Length must be a positive number.'),
+  width: z.coerce.number().min(1, 'Width must be a positive number.'),
+  height: z.coerce.number().min(1, 'Height must be a positive number.'),
+  storageLocation: z.string().regex(/^[A-Z][0-9]-[0-9]{2}$/, 'Invalid location format (e.g., A1-01).'),
+});
+
+export default function RegisterLuggagePage() {
+  const [isDialogOpen, setDialogOpen] = useState(false);
+  const [generatedId, setGeneratedId] = useState('');
+  const { toast } = useToast();
+  const qrCodeImage = PlaceHolderImages.find(p => p.id === 'qr-code');
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      description: '',
+      weight: 0,
+      length: 0,
+      width: 0,
+      height: 0,
+      storageLocation: '',
+    },
+  });
+
+  function onSubmit(values: z.infer<typeof formSchema>) {
+    // Simulate ID generation and API call
+    const newId = `UMMA-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+    setGeneratedId(newId);
+    setDialogOpen(true);
+    console.log(values);
+    form.reset();
+    toast({
+      title: 'Success!',
+      description: 'Your luggage has been registered.',
+      variant: 'default',
+    });
+  }
+
+  return (
+    <>
+      <Card className="max-w-4xl mx-auto">
+        <CardHeader>
+          <CardTitle className="font-headline text-3xl">Register New Luggage</CardTitle>
+          <CardDescription>Fill out the form below to register your luggage for storage.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="e.g., Large blue suitcase with a red ribbon." {...field} />
+                    </FormControl>
+                    <FormDescription>Provide a brief but clear description of your item.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid md:grid-cols-2 gap-8">
+                <FormField
+                  control={form.control}
+                  name="weight"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Weight (kg)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.1" placeholder="22.5" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="storageLocation"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Storage Location</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. A1-01" {...field} />
+                      </FormControl>
+                       <FormDescription>Label for easy access.</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div>
+                <FormLabel>Dimensions (cm)</FormLabel>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
+                   <FormField
+                    control={form.control}
+                    name="length"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-normal text-muted-foreground">Length</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="75" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="width"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-normal text-muted-foreground">Width</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="50" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="height"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-normal text-muted-foreground">Height</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="30" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <Button type="submit" size="lg">Register Item</Button>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+      
+      <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-headline text-2xl"><CheckCircle className="text-green-500"/>Registration Successful!</DialogTitle>
+            <DialogDescription>
+              Your luggage has been registered. Keep this ID safe for collection.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center justify-center space-y-4 py-4">
+            {qrCodeImage && <Image src={qrCodeImage.imageUrl} alt={qrCodeImage.description} width={150} height={150} className="rounded-lg" data-ai-hint={qrCodeImage.imageHint} />}
+            <div className="text-center">
+              <p className="text-sm text-muted-foreground">Your Unique Luggage ID</p>
+              <p className="text-2xl font-bold font-mono tracking-widest text-primary">{generatedId}</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setDialogOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
