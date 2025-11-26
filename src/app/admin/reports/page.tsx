@@ -11,9 +11,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AlertCircle, Coins } from 'lucide-react';
 
 const now = new Date();
+const OVERDUE_MONTHS = 6;
 
 const luggageWithOverdue = mockLuggageItems.map(item => {
-  const isOverdue = differenceInMonths(now, parseISO(item.registrationDate)) > 6;
+  const isOverdue = differenceInMonths(now, parseISO(item.registrationDate)) > OVERDUE_MONTHS;
   const fineApplicable = isOverdue && item.status === 'Stored';
   return { ...item, isOverdue, fineApplicable };
 });
@@ -45,7 +46,7 @@ function ReportTable({ items }: ReportTableProps) {
       </TableHeader>
       <TableBody>
         {items.map(item => (
-          <TableRow key={item.id} className={item.isOverdue ? 'bg-destructive/5' : ''}>
+          <TableRow key={item.id} className={item.fineApplicable ? 'bg-destructive/5' : ''}>
             <TableCell className="font-mono">{item.id}</TableCell>
             <TableCell className="max-w-[200px] truncate">{item.description}</TableCell>
             <TableCell>
@@ -55,17 +56,17 @@ function ReportTable({ items }: ReportTableProps) {
             <TableCell>{item.collectionDate ? new Date(item.collectionDate).toLocaleDateString() : 'N/A'}</TableCell>
             <TableCell className="text-center">
               <div className="flex items-center justify-center gap-2">
-                {item.isOverdue && item.status === 'Stored' && (
-                  <Badge variant="destructive" className="items-center gap-1">
-                    <AlertCircle className="h-3 w-3" />
-                    Overdue
-                  </Badge>
-                )}
                 {item.fineApplicable && (
-                   <Badge variant="outline" className="text-amber-600 border-amber-500 items-center gap-1">
-                    <Coins className="h-3 w-3" />
-                    Fine
-                  </Badge>
+                  <>
+                    <Badge variant="destructive" className="items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      Overdue
+                    </Badge>
+                    <Badge variant="outline" className="text-amber-600 border-amber-500 items-center gap-1">
+                      <Coins className="h-3 w-3" />
+                      Fine
+                    </Badge>
+                  </>
                 )}
               </div>
             </TableCell>
@@ -88,7 +89,7 @@ export default function AdminReportsPage() {
           <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
             <TabsTrigger value="all">All Items</TabsTrigger>
             <TabsTrigger value="unclaimed">Unclaimed</TabsTrigger>
-            <TabsTrigger value="overdue">Overdue (6M+)</TabsTrigger>
+            <TabsTrigger value="overdue">Overdue ({overdueItems.length})</TabsTrigger>
             <TabsTrigger value="collected">Collected</TabsTrigger>
           </TabsList>
           <TabsContent value="all">
