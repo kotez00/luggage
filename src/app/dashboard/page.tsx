@@ -1,15 +1,30 @@
 'use client'
 
+import { useRef } from 'react';
 import { mockLuggageItems } from '@/lib/data';
 import type { LuggageItem } from '@/lib/data';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Weight, Ruler } from 'lucide-react';
+import { Weight, Ruler, Download } from 'lucide-react';
 import QRCode from 'react-qr-code';
+import { downloadQrCode } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 const studentLuggage = mockLuggageItems.filter(item => item.ownerId === 'student1');
 
 export default function StudentDashboardPage() {
+  const qrCodeRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const handleDownload = (id: string, index: number) => {
+    const qrCodeElement = qrCodeRefs.current[index];
+    if (qrCodeElement) {
+      const svgElement = qrCodeElement.querySelector("svg");
+      if (svgElement) {
+        downloadQrCode(svgElement, `luggage-qr-${id}.png`);
+      }
+    }
+  };
+
   return (
     <div className="grid gap-6">
       <div className="space-y-1">
@@ -25,7 +40,7 @@ export default function StudentDashboardPage() {
         </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {studentLuggage.map((item) => (
+          {studentLuggage.map((item, index) => (
             <Card key={item.id} className="flex flex-col">
               <CardHeader>
                 <div className="flex justify-between items-start">
@@ -40,7 +55,7 @@ export default function StudentDashboardPage() {
               </CardHeader>
               <CardContent className="flex-1 space-y-4">
                 <div className="flex items-center justify-center p-4 rounded-md bg-muted">
-                    <div className="p-2 bg-white rounded-md">
+                    <div className="p-2 bg-white rounded-md" ref={el => qrCodeRefs.current[index] = el}>
                         <QRCode value={item.id} size={96} />
                     </div>
                 </div>
@@ -57,6 +72,12 @@ export default function StudentDashboardPage() {
                 <p className="text-sm text-muted-foreground">Registered on: {new Date(item.registrationDate).toLocaleDateString()}</p>
                  <p className="text-sm text-muted-foreground">Location: {item.storageLocation}</p>
               </CardContent>
+              <CardFooter>
+                  <Button variant="outline" className="w-full" onClick={() => handleDownload(item.id, index)}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Download QR Code
+                  </Button>
+              </CardFooter>
             </Card>
           ))}
         </div>

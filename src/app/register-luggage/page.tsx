@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -27,7 +27,8 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { CheckCircle } from 'lucide-react';
+import { CheckCircle, Download } from 'lucide-react';
+import { downloadQrCode } from '@/lib/utils';
 
 const formSchema = z.object({
   description: z.string().min(10, 'Description must be at least 10 characters.'),
@@ -41,6 +42,7 @@ const formSchema = z.object({
 export default function RegisterLuggagePage() {
   const [isDialogOpen, setDialogOpen] = useState(false);
   const [generatedId, setGeneratedId] = useState('');
+  const qrCodeRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -54,6 +56,15 @@ export default function RegisterLuggagePage() {
       storageLocation: '',
     },
   });
+
+  const handleDownload = () => {
+    if (qrCodeRef.current) {
+        const svgElement = qrCodeRef.current.querySelector("svg");
+        if (svgElement) {
+            downloadQrCode(svgElement, `luggage-qr-${generatedId}.png`);
+        }
+    }
+  };
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     // Simulate ID generation and API call
@@ -184,7 +195,7 @@ export default function RegisterLuggagePage() {
           </DialogHeader>
           <div className="flex flex-col items-center justify-center space-y-4 py-4">
             {generatedId && (
-              <div className="p-4 bg-white rounded-lg">
+              <div className="p-4 bg-white rounded-lg" ref={qrCodeRef}>
                 <QRCode value={generatedId} size={128} />
               </div>
             )}
@@ -193,8 +204,12 @@ export default function RegisterLuggagePage() {
               <p className="text-2xl font-bold font-mono tracking-widest text-primary">{generatedId}</p>
             </div>
           </div>
-          <DialogFooter>
-            <Button onClick={() => setDialogOpen(false)}>Close</Button>
+          <DialogFooter className="sm:justify-between sm:flex-row-reverse">
+             <Button onClick={() => setDialogOpen(false)}>Close</Button>
+             <Button variant="outline" onClick={handleDownload}>
+              <Download className="mr-2 h-4 w-4" />
+              Download
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
