@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Search, PackageCheck, QrCode } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Html5QrcodeScanner, Html5QrcodeError, Html5QrcodeResult } from 'html5-qrcode';
+import { Html5QrcodeScanner, type Html5QrcodeError, type Html5QrcodeResult } from 'html5-qrcode';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
 const TOTAL_CAPACITY = 100;
@@ -30,61 +30,58 @@ export default function AdminDashboardPage() {
   const capacityPercentage = (storedItemsCount / TOTAL_CAPACITY) * 100;
 
   useEffect(() => {
+    let scanner: Html5QrcodeScanner | null = null;
+  
     if (isScannerOpen) {
-      const getCameraPermission = async () => {
+      const startScanner = async () => {
         try {
-          // Check for permission without prompting
-          const permissions = await navigator.permissions.query({ name: 'camera' as PermissionName });
-          if (permissions.state === 'granted') {
-            setHasCameraPermission(true);
-          } else {
-             // Try to get permission
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-            stream.getTracks().forEach(track => track.stop()); // Stop stream immediately, we just need permission
-            setHasCameraPermission(true);
-          }
+          // Check and request camera permission
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setHasCameraPermission(true);
+          // We don't need to keep the stream, html5-qrcode will handle it.
+          // We stop it to avoid the camera light staying on before the scanner starts.
+          stream.getTracks().forEach(track => track.stop());
+
+          // Wait for the dialog and DOM to be ready
+          setTimeout(() => {
+            if (document.getElementById(QR_SCANNER_ID)) {
+              scanner = new Html5QrcodeScanner(
+                QR_SCANNER_ID,
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                false
+              );
+              scannerRef.current = scanner;
+        
+              const onScanSuccess = (decodedText: string, result: Html5QrcodeResult) => {
+                handleCollection(decodedText);
+                setScannerOpen(false);
+              };
+              
+              const onScanFailure = (error: Html5QrcodeError) => {
+                // This will be called frequently, so we can ignore it or log warnings if needed.
+                // console.warn(`Code scan error = ${error}`);
+              };
+        
+              scanner.render(onScanSuccess, onScanFailure);
+            }
+          }, 300); // A small delay to ensure the dialog is rendered
+
         } catch (error) {
           console.error('Error accessing camera:', error);
           setHasCameraPermission(false);
         }
       };
-      getCameraPermission();
+  
+      startScanner();
     }
-  }, [isScannerOpen]);
-
-  useEffect(() => {
-    if (isScannerOpen && hasCameraPermission) {
-      if (scannerRef.current) {
-        scannerRef.current.clear();
-      }
-
-      const scanner = new Html5QrcodeScanner(
-        QR_SCANNER_ID,
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        false
-      );
-
-      const onScanSuccess = (decodedText: string, result: Html5QrcodeResult) => {
-        handleCollection(decodedText);
-        setScannerOpen(false);
-        scanner.clear();
-      };
-      
-      const onScanFailure = (error: Html5QrcodeError) => {
-        // console.warn(`Code scan error = ${error}`);
-      };
-
-      scanner.render(onScanSuccess, onScanFailure);
-      scannerRef.current = scanner;
-    }
-
+  
     return () => {
       if (scannerRef.current) {
         scannerRef.current.clear().catch(err => console.error("Failed to clear scanner", err));
         scannerRef.current = null;
       }
     };
-  }, [isScannerOpen, hasCameraPermission]);
+  }, [isScannerOpen]);
 
 
   const handleCollection = (id: string) => {
@@ -224,7 +221,7 @@ export default function AdminDashboardPage() {
               Position the QR code inside the frame to scan it.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
+          <div className="py-4 min-h-[300px]">
             {hasCameraPermission === false && (
               <Alert variant="destructive">
                 <AlertTitle>Camera Access Denied</AlertTitle>
@@ -232,6 +229,11 @@ export default function AdminDashboardPage() {
                   Please enable camera permissions in your browser settings to use the scanner.
                 </AlertDescription>
               </Alert>
+            )}
+             {hasCameraPermission === null && (
+               <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground">Requesting camera access...</p>
+               </div>
             )}
             <div id={QR_SCANNER_ID} className={hasCameraPermission ? '' : 'hidden'} />
           </div>
