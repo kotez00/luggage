@@ -28,7 +28,8 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { CheckCircle, Download } from 'lucide-react';
-import { downloadQrCode } from '@/lib/utils';
+import { downloadQrCodeAsPdf } from '@/lib/utils';
+import type { LuggageItem } from '@/lib/data';
 
 const formSchema = z.object({
   description: z.string().min(10, 'Description must be at least 10 characters.'),
@@ -41,7 +42,7 @@ const formSchema = z.object({
 
 export default function RegisterLuggagePage() {
   const [isDialogOpen, setDialogOpen] = useState(false);
-  const [generatedId, setGeneratedId] = useState('');
+  const [generatedItem, setGeneratedItem] = useState<Partial<LuggageItem> | null>(null);
   const qrCodeRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -58,20 +59,23 @@ export default function RegisterLuggagePage() {
   });
 
   const handleDownload = () => {
-    if (qrCodeRef.current) {
+    if (qrCodeRef.current && generatedItem) {
         const svgElement = qrCodeRef.current.querySelector("svg");
         if (svgElement) {
-            downloadQrCode(svgElement, `luggage-qr-${generatedId}.png`);
+            downloadQrCodeAsPdf(svgElement, generatedItem);
         }
     }
   };
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    // Simulate ID generation and API call
     const newId = `UMMA-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-    setGeneratedId(newId);
+    const newItem: Partial<LuggageItem> = {
+      id: newId,
+      description: values.description,
+      registrationDate: new Date().toISOString().split('T')[0],
+    };
+    setGeneratedItem(newItem);
     setDialogOpen(true);
-    console.log(values);
     form.reset();
     toast({
       title: 'Success!',
@@ -190,25 +194,25 @@ export default function RegisterLuggagePage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-headline text-2xl"><CheckCircle className="text-green-500"/>Registration Successful!</DialogTitle>
             <DialogDescription>
-              Your luggage has been registered. Keep this ID safe for collection.
+              Your luggage has been registered. Download the PDF tag and keep it safe for collection.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center justify-center space-y-4 py-4">
-            {generatedId && (
+            {generatedItem?.id && (
               <div className="p-4 bg-white rounded-lg" ref={qrCodeRef}>
-                <QRCode value={generatedId} size={128} />
+                <QRCode value={generatedItem.id} size={128} />
               </div>
             )}
             <div className="text-center">
               <p className="text-sm text-muted-foreground">Your Unique Luggage ID</p>
-              <p className="text-2xl font-bold font-mono tracking-widest text-primary">{generatedId}</p>
+              <p className="text-2xl font-bold font-mono tracking-widest text-primary">{generatedItem?.id}</p>
             </div>
           </div>
           <DialogFooter className="sm:justify-between sm:flex-row-reverse">
              <Button onClick={() => setDialogOpen(false)}>Close</Button>
              <Button variant="outline" onClick={handleDownload}>
               <Download className="mr-2 h-4 w-4" />
-              Download
+              Download PDF
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Badge } from '@/components/ui/badge';
 import { Weight, Ruler, Download } from 'lucide-react';
 import QRCode from 'react-qr-code';
-import { downloadQrCode } from '@/lib/utils';
+import { downloadQrCodeAsPdf } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
 const studentLuggage = mockLuggageItems.filter(item => item.ownerId === 'student1');
@@ -15,12 +15,12 @@ const studentLuggage = mockLuggageItems.filter(item => item.ownerId === 'student
 export default function StudentDashboardPage() {
   const qrCodeRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const handleDownload = (id: string, index: number) => {
+  const handleDownload = (item: LuggageItem, index: number) => {
     const qrCodeElement = qrCodeRefs.current[index];
     if (qrCodeElement) {
       const svgElement = qrCodeElement.querySelector("svg");
       if (svgElement) {
-        downloadQrCode(svgElement, `luggage-qr-${id}.png`);
+        downloadQrCodeAsPdf(svgElement, item);
       }
     }
   };
@@ -73,9 +73,9 @@ export default function StudentDashboardPage() {
                  <p className="text-sm text-muted-foreground">Location: {item.storageLocation}</p>
               </CardContent>
               <CardFooter>
-                  <Button variant="outline" className="w-full" onClick={() => handleDownload(item.id, index)}>
+                  <Button variant="outline" className="w-full" onClick={() => handleDownload(item, index)}>
                     <Download className="mr-2 h-4 w-4" />
-                    Download QR Code
+                    Download PDF Tag
                   </Button>
               </CardFooter>
             </Card>
