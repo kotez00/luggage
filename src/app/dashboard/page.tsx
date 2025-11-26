@@ -1,9 +1,11 @@
+'use client'
+
 import { mockLuggageItems } from '@/lib/data';
 import type { LuggageItem } from '@/lib/data';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import Image from 'next/image';
-import { QrCode, Weight, Ruler } from 'lucide-react';
+import { Weight, Ruler } from 'lucide-react';
+import QRCode from 'react-qr-code';
 
 const studentLuggage = mockLuggageItems.filter(item => item.ownerId === 'student1');
 
@@ -37,11 +39,9 @@ export default function StudentDashboardPage() {
                 </div>
               </CardHeader>
               <CardContent className="flex-1 space-y-4">
-                <div className="flex items-center gap-4 p-4 rounded-md bg-muted">
-                    <QrCode className="h-10 w-10 text-muted-foreground" />
-                    <div className="text-sm">
-                        <p className="font-semibold">Unique ID</p>
-                        <p className="font-mono text-primary">{item.id}</p>
+                <div className="flex items-center justify-center p-4 rounded-md bg-muted">
+                    <div className="p-2 bg-white rounded-md">
+                        <QRCode value={item.id} size={96} />
                     </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4 text-sm">

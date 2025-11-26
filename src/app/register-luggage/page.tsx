@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import QRCode from "react-qr-code";
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -25,10 +26,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import Image from 'next/image';
 import { useToast } from '@/hooks/use-toast';
 import { CheckCircle } from 'lucide-react';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const formSchema = z.object({
   description: z.string().min(10, 'Description must be at least 10 characters.'),
@@ -43,7 +42,6 @@ export default function RegisterLuggagePage() {
   const [isDialogOpen, setDialogOpen] = useState(false);
   const [generatedId, setGeneratedId] = useState('');
   const { toast } = useToast();
-  const qrCodeImage = PlaceHolderImages.find(p => p.id === 'qr-code');
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -185,7 +183,11 @@ export default function RegisterLuggagePage() {
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center justify-center space-y-4 py-4">
-            {qrCodeImage && <Image src={qrCodeImage.imageUrl} alt={qrCodeImage.description} width={150} height={150} className="rounded-lg" data-ai-hint={qrCodeImage.imageHint} />}
+            {generatedId && (
+              <div className="p-4 bg-white rounded-lg">
+                <QRCode value={generatedId} size={128} />
+              </div>
+            )}
             <div className="text-center">
               <p className="text-sm text-muted-foreground">Your Unique Luggage ID</p>
               <p className="text-2xl font-bold font-mono tracking-widest text-primary">{generatedId}</p>
