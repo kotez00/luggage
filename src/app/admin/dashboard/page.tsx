@@ -9,19 +9,31 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Search, PackageCheck, QrCode } from 'lucide-react';
+import { Search, PackageCheck, QrCode, CreditCard, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import { Html5QrcodeScanner, type Html5QrcodeError, type Html5QrcodeResult } from 'html5-qrcode';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { differenceInMonths, parseISO } from 'date-fns';
 
 const TOTAL_CAPACITY = 100;
 const QR_SCANNER_ID = "qr-scanner-region";
+const OVERDUE_MONTHS = 6;
+const OVERDUE_FINE = 25;
 
 export default function AdminDashboardPage() {
   const [luggageList, setLuggageList] = useState<LuggageItem[]>(mockLuggageItems);
   const [searchTerm, setSearchTerm] = useState('');
   const [isScannerOpen, setScannerOpen] = useState(false);
+  const [isPaymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [itemForPayment, setItemForPayment] = useState<LuggageItem | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const { toast } = useToast();
@@ -35,14 +47,10 @@ export default function AdminDashboardPage() {
     if (isScannerOpen) {
       const startScanner = async () => {
         try {
-          // Check and request camera permission
           const stream = await navigator.mediaDevices.getUserMedia({ video: true });
           setHasCameraPermission(true);
-          // We don't need to keep the stream, html5-qrcode will handle it.
-          // We stop it to avoid the camera light staying on before the scanner starts.
           stream.getTracks().forEach(track => track.stop());
 
-          // Wait for the dialog and DOM to be ready
           setTimeout(() => {
             if (document.getElementById(QR_SCANNER_ID)) {
               scanner = new Html5QrcodeScanner(
@@ -53,18 +61,18 @@ export default function AdminDashboardPage() {
               scannerRef.current = scanner;
         
               const onScanSuccess = (decodedText: string, result: Html5QrcodeResult) => {
-                handleCollection(decodedText);
+                scanner?.clear();
                 setScannerOpen(false);
+                handleScan(decodedText);
               };
               
               const onScanFailure = (error: Html5QrcodeError) => {
-                // This will be called frequently, so we can ignore it or log warnings if needed.
-                // console.warn(`Code scan error = ${error}`);
+                // Ignore failures
               };
         
               scanner.render(onScanSuccess, onScanFailure);
             }
-          }, 300); // A small delay to ensure the dialog is rendered
+          }, 300);
 
         } catch (error) {
           console.error('Error accessing camera:', error);
@@ -83,27 +91,48 @@ export default function AdminDashboardPage() {
     };
   }, [isScannerOpen]);
 
+  const isOverdue = (item: LuggageItem) => {
+    return differenceInMonths(new Date(), parseISO(item.registrationDate)) > OVERDUE_MONTHS;
+  };
 
-  const handleCollection = (id: string) => {
-    const itemExists = luggageList.some(item => item.id === id && item.status === 'Stored');
-    
-    if (itemExists) {
-        setLuggageList(prevList =>
-          prevList.map(item =>
-            item.id === id ? { ...item, status: 'Collected', collectionDate: new Date().toISOString().split('T')[0] } : item
-          )
-        );
-        toast({
-          title: 'Luggage Collected',
-          description: `Item ${id} has been marked as collected.`,
-        });
-    } else {
-         toast({
-          variant: 'destructive',
-          title: 'Scan Failed',
-          description: `Luggage ID "${id}" not found or already collected.`,
-        });
+  const handleScan = (id: string) => {
+    const item = luggageList.find(item => item.id === id && item.status === 'Stored');
+
+    if (!item) {
+      toast({
+        variant: 'destructive',
+        title: 'Scan Failed',
+        description: `Luggage ID "${id}" not found or already collected.`,
+      });
+      return;
     }
+
+    if (isOverdue(item)) {
+      setItemForPayment(item);
+      setPaymentDialogOpen(true);
+    } else {
+      markAsCollected(id);
+    }
+  };
+
+  const markAsCollected = (id: string) => {
+     setLuggageList(prevList =>
+      prevList.map(item =>
+        item.id === id ? { ...item, status: 'Collected', collectionDate: new Date().toISOString().split('T')[0] } : item
+      )
+    );
+    toast({
+      title: 'Luggage Collected',
+      description: `Item ${id} has been marked as collected.`,
+    });
+  };
+  
+  const handlePaymentConfirmation = () => {
+    if (itemForPayment) {
+      markAsCollected(itemForPayment.id);
+    }
+    setPaymentDialogOpen(false);
+    setItemForPayment(null);
   };
 
   const filteredLuggage = luggageList.filter(item =>
@@ -193,7 +222,7 @@ export default function AdminDashboardPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => handleCollection(item.id)}
+                          onClick={() => handleScan(item.id)}
                         >
                           <PackageCheck className="mr-2 h-4 w-4" />
                           Verify Collection
@@ -237,6 +266,40 @@ export default function AdminDashboardPage() {
             )}
             <div id={QR_SCANNER_ID} className={hasCameraPermission ? '' : 'hidden'} />
           </div>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={isPaymentDialogOpen} onOpenChange={setPaymentDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertCircle className="text-destructive h-6 w-6" />
+              Payment Required: Overdue Item
+            </DialogTitle>
+            <DialogDescription>
+              This item has been in storage for longer than {OVERDUE_MONTHS} months. A fine is required for collection.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="flex justify-between items-center rounded-md border p-4">
+              <span className="text-muted-foreground">Luggage ID</span>
+              <span className="font-mono font-bold">{itemForPayment?.id}</span>
+            </div>
+            <div className="flex justify-between items-center rounded-md border p-4">
+              <span className="text-muted-foreground">Fine Amount</span>
+              <span className="text-lg font-bold text-destructive">${OVERDUE_FINE.toFixed(2)}</span>
+            </div>
+            <p className="text-xs text-center text-muted-foreground">This is a simulated payment screen.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setPaymentDialogOpen(false); setItemForPayment(null); }}>
+              Cancel
+            </Button>
+            <Button onClick={handlePaymentConfirmation}>
+              <CreditCard className="mr-2 h-4 w-4" />
+              Confirm Payment
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
