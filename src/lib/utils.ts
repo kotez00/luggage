@@ -1,7 +1,9 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 import { jsPDF } from "jspdf";
+import "jspdf-autotable";
 import type { LuggageItem } from "./data";
+import * as XLSX from 'xlsx';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -107,4 +109,56 @@ export async function downloadQrCodeAsPdf(svgElement: SVGSVGElement, item: Parti
   doc.text(instructions, 120, 335, { maxWidth: 200, align: 'center' });
 
   doc.save(`luggage-tag-${item.id}.pdf`);
+}
+
+// Extend jsPDF with autoTable
+interface jsPDFWithAutoTable extends jsPDF {
+  autoTable: (options: any) => jsPDF;
+}
+
+export function downloadReportAsPdf(items: LuggageItem[], title: string) {
+  const doc = new jsPDF() as jsPDFWithAutoTable;
+  
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text(`Umma LuggageTrack - ${title} Report`, 14, 22);
+  doc.setFontSize(10);
+  doc.setTextColor(100);
+  doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 30);
+
+  doc.autoTable({
+    startY: 40,
+    head: [['ID', 'Description', 'Status', 'Registered', 'Collected', 'Location']],
+    body: items.map(item => [
+      item.id,
+      item.description,
+      item.status,
+      new Date(item.registrationDate).toLocaleDateString(),
+      item.collectionDate ? new Date(item.collectionDate).toLocaleDateString() : 'N/A',
+      item.storageLocation,
+    ]),
+    theme: 'striped',
+    headStyles: { fillColor: [34, 49, 63] },
+  });
+
+  doc.save(`report-${title.toLowerCase().replace(' ', '-')}-${new Date().toISOString().split('T')[0]}.pdf`);
+}
+
+export function downloadReportAsCsv(items: LuggageItem[], title: string) {
+    const data = items.map(item => ({
+        ID: item.id,
+        Description: item.description,
+        Status: item.status,
+        'Registration Date': new Date(item.registrationDate).toLocaleDateString(),
+        'Collection Date': item.collectionDate ? new Date(item.collectionDate).toLocaleDateString() : 'N/A',
+        'Storage Location': item.storageLocation,
+        Weight: item.weight,
+        Dimensions: `${item.dimensions.length}x${item.dimensions.width}x${item.dimensions.height} cm`
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Report");
+
+    XLSX.writeFile(workbook, `report-${title.toLowerCase().replace(' ', '-')}-${new Date().toISOString().split('T')[0]}.xlsx`);
 }

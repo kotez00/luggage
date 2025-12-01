@@ -8,7 +8,15 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { AlertCircle, Coins } from 'lucide-react';
+import { AlertCircle, Coins, Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { downloadReportAsPdf, downloadReportAsCsv } from '@/lib/utils';
 
 const now = new Date();
 const OVERDUE_MONTHS = 6;
@@ -19,13 +27,15 @@ const luggageWithOverdue = mockLuggageItems.map(item => {
   return { ...item, isOverdue, fineApplicable };
 });
 
+type EnrichedLuggageItem = LuggageItem & { isOverdue: boolean; fineApplicable: boolean };
+
 const allItems = luggageWithOverdue;
 const unclaimedItems = luggageWithOverdue.filter(item => item.status === 'Stored');
 const overdueItems = luggageWithOverdue.filter(item => item.isOverdue && item.status === 'Stored');
 const collectedItems = luggageWithOverdue.filter(item => item.status === 'Collected');
 
 type ReportTableProps = {
-  items: typeof luggageWithOverdue;
+  items: EnrichedLuggageItem[];
 };
 
 function ReportTable({ items }: ReportTableProps) {
@@ -78,14 +88,53 @@ function ReportTable({ items }: ReportTableProps) {
 }
 
 export default function AdminReportsPage() {
+  const [activeTab, setActiveTab] = useState('all');
+
+  const reportData: { [key: string]: { title: string, items: EnrichedLuggageItem[] } } = {
+    all: { title: 'All Items', items: allItems },
+    unclaimed: { title: 'Unclaimed', items: unclaimedItems },
+    overdue: { title: 'Overdue', items: overdueItems },
+    collected: { title: 'Collected', items: collectedItems },
+  };
+
+  const handleDownloadPdf = () => {
+    const { items, title } = reportData[activeTab];
+    downloadReportAsPdf(items, title);
+  };
+  
+  const handleDownloadCsv = () => {
+    const { items, title } = reportData[activeTab];
+    downloadReportAsCsv(items, title);
+  };
+
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="font-headline text-3xl">Luggage Reports</CardTitle>
-        <CardDescription>Generate reports on luggage entries, storage status, and more.</CardDescription>
+      <CardHeader className="flex flex-row justify-between items-center">
+        <div>
+            <CardTitle className="font-headline text-3xl">Luggage Reports</CardTitle>
+            <CardDescription>Generate reports on luggage entries, storage status, and more.</CardDescription>
+        </div>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                    <Download className="mr-2 h-4 w-4" />
+                    Download Report
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={handleDownloadPdf}>
+                    <FileText className="mr-2 h-4 w-4" />
+                    Download as PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleDownloadCsv}>
+                    <FileSpreadsheet className="mr-2 h-4 w-4" />
+                    Download as CSV
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue="all">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
             <TabsTrigger value="all">All Items</TabsTrigger>
             <TabsTrigger value="unclaimed">Unclaimed</TabsTrigger>
