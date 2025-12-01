@@ -118,18 +118,21 @@ interface jsPDFWithAutoTable extends jsPDF {
 
 export async function downloadReportAsPdf(items: LuggageItem[], title: string) {
   const doc = new jsPDF() as jsPDFWithAutoTable;
-
-  // Add Logo
+  
+  let logoImg: HTMLImageElement;
   try {
-    const logoImg = new Image();
+    logoImg = new Image();
     logoImg.src = '/images/logo.jpg';
     await new Promise(resolve => { logoImg.onload = resolve; });
-    doc.addImage(logoImg, 'JPEG', 14, 15, 20, 20);
   } catch (e) {
-    console.error("Could not add logo to PDF report", e);
+    console.error("Could not load logo for PDF report", e);
+    // Continue without logo if it fails
   }
-  
+
   // Add Header
+  if (logoImg) {
+    doc.addImage(logoImg, 'JPEG', 14, 15, 20, 20);
+  }
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
   doc.text(`Umma LuggageTrack - ${title} Report`, 40, 22);
@@ -137,20 +140,6 @@ export async function downloadReportAsPdf(items: LuggageItem[], title: string) {
   doc.setTextColor(100);
   doc.text(`Generated on: ${new Date().toLocaleString()}`, 40, 30);
   
-  // Add Watermark
-  const pageCount = doc.internal.pages.length;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(72);
-  doc.setTextColor(230, 230, 230);
-  for(let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-    doc.text('DRAFT', doc.internal.pageSize.width / 2, doc.internal.pageSize.height / 2, {
-      angle: -45,
-      align: 'center',
-    });
-  }
-  doc.setTextColor(0, 0, 0);
-
   // Add Table
   doc.autoTable({
     startY: 45,
@@ -165,6 +154,22 @@ export async function downloadReportAsPdf(items: LuggageItem[], title: string) {
     ]),
     theme: 'striped',
     headStyles: { fillColor: [34, 49, 63] },
+     didDrawPage: (data) => {
+      // Add Watermark
+      if (logoImg) {
+        const pageCount = doc.internal.pages.length;
+        for (let i = 1; i <= pageCount; i++) {
+          doc.setPage(i);
+          doc.saveGraphicsState();
+          doc.setGState(new doc.GState({opacity: 0.1}));
+          const pageWidth = doc.internal.pageSize.getWidth();
+          const pageHeight = doc.internal.pageSize.getHeight();
+          const watermarkSize = 150;
+          doc.addImage(logoImg, 'JPEG', (pageWidth - watermarkSize) / 2, (pageHeight - watermarkSize) / 2, watermarkSize, watermarkSize, undefined, 'NONE', -45);
+          doc.restoreGraphicsState();
+        }
+      }
+    }
   });
 
   doc.save(`report-${title.toLowerCase().replace(' ', '-')}-${new Date().toISOString().split('T')[0]}.pdf`);
