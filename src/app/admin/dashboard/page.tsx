@@ -22,6 +22,7 @@ import {
 import { Html5QrcodeScanner, type Html5QrcodeError, type Html5QrcodeResult } from 'html5-qrcode';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { differenceInMonths, parseISO } from 'date-fns';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const TOTAL_CAPACITY = 100;
 const QR_SCANNER_ID = "qr-scanner-region";
@@ -31,6 +32,7 @@ const OVERDUE_FINE = 25;
 export default function AdminDashboardPage() {
   const [luggageList, setLuggageList] = useState<LuggageItem[]>(mockLuggageItems);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState('all');
   const [isScannerOpen, setScannerOpen] = useState(false);
   const [isPaymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [itemForPayment, setItemForPayment] = useState<LuggageItem | null>(null);
@@ -47,10 +49,14 @@ export default function AdminDashboardPage() {
     if (isScannerOpen) {
       const startScanner = async () => {
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-          setHasCameraPermission(true);
-          stream.getTracks().forEach(track => track.stop());
-
+          const devices = await Html5QrcodeScanner.getCameras();
+          if (devices && devices.length) {
+            setHasCameraPermission(true);
+          } else {
+            setHasCameraPermission(false);
+            return;
+          }
+          
           setTimeout(() => {
             if (document.getElementById(QR_SCANNER_ID)) {
               scanner = new Html5QrcodeScanner(
@@ -135,9 +141,18 @@ export default function AdminDashboardPage() {
     setItemForPayment(null);
   };
 
-  const filteredLuggage = luggageList.filter(item =>
-    item.id.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredLuggage = luggageList
+    .filter(item => {
+      if (activeTab === 'all') return true;
+      if (activeTab === 'stored') return item.status === 'Stored';
+      if (activeTab === 'collected') return item.status === 'Collected';
+      return true;
+    })
+    .filter(item =>
+      item.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.storageLocation.toLowerCase().includes(searchTerm.toLowerCase())
+    );
 
   return (
     <>
@@ -176,8 +191,9 @@ export default function AdminDashboardPage() {
                   className="flex-1"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
+                  aria-label="Search luggage"
                 />
-                <Button variant="outline" size="icon" aria-label="Search" onClick={() => {}}>
+                <Button variant="outline" size="icon" aria-label="Search">
                   <Search className="h-4 w-4" />
                 </Button>
                 <Button size="icon" aria-label="Scan QR Code" onClick={() => setScannerOpen(true)}>
@@ -194,50 +210,22 @@ export default function AdminDashboardPage() {
             <CardDescription>A list of all registered luggage items.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>ID</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Location</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Registered</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredLuggage.map(item => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-mono">{item.id}</TableCell>
-                    <TableCell className="max-w-xs truncate">{item.description}</TableCell>
-                    <TableCell>{item.storageLocation}</TableCell>
-                    <TableCell>
-                      <Badge variant={item.status === 'Stored' ? 'default' : 'secondary'}>
-                        {item.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{new Date(item.registrationDate).toLocaleDateString()}</TableCell>
-                    <TableCell className="text-right">
-                      {item.status === 'Stored' && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleScan(item.id)}
-                        >
-                          <PackageCheck className="mr-2 h-4 w-4" />
-                          Verify Collection
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-             {filteredLuggage.length === 0 && (
-               <div className="text-center p-8 text-muted-foreground">
-                 No luggage found for "{searchTerm}".
-               </div>
-             )}
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList className="grid w-full grid-cols-3 mb-4">
+                <TabsTrigger value="all">All Items</TabsTrigger>
+                <TabsTrigger value="stored">Stored</TabsTrigger>
+                <TabsTrigger value="collected">Collected</TabsTrigger>
+              </TabsList>
+              <TabsContent value="all">
+                 <LuggageTable items={filteredLuggage} onCollect={handleScan} />
+              </TabsContent>
+              <TabsContent value="stored">
+                <LuggageTable items={filteredLuggage} onCollect={handleScan} />
+              </TabsContent>
+              <TabsContent value="collected">
+                <LuggageTable items={filteredLuggage} onCollect={handleScan} />
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
       </div>
@@ -305,3 +293,62 @@ export default function AdminDashboardPage() {
     </>
   );
 }
+
+type LuggageTableProps = {
+  items: LuggageItem[];
+  onCollect: (id: string) => void;
+};
+
+function LuggageTable({ items, onCollect }: LuggageTableProps) {
+  if (items.length === 0) {
+    return (
+      <div className="text-center p-8 text-muted-foreground">
+        No luggage to display in this view.
+      </div>
+    );
+  }
+  
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>ID</TableHead>
+          <TableHead>Description</TableHead>
+          <TableHead>Location</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>Registered</TableHead>
+          <TableHead className="text-right">Actions</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.map(item => (
+          <TableRow key={item.id}>
+            <TableCell className="font-mono">{item.id}</TableCell>
+            <TableCell className="max-w-xs truncate">{item.description}</TableCell>
+            <TableCell>{item.storageLocation}</TableCell>
+            <TableCell>
+              <Badge variant={item.status === 'Stored' ? 'default' : 'secondary'}>
+                {item.status}
+              </Badge>
+            </TableCell>
+            <TableCell>{new Date(item.registrationDate).toLocaleDateString()}</TableCell>
+            <TableCell className="text-right">
+              {item.status === 'Stored' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onCollect(item.id)}
+                >
+                  <PackageCheck className="mr-2 h-4 w-4" />
+                  Verify Collection
+                </Button>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+    
