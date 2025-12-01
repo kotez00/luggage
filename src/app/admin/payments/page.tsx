@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/alert-dialog';
 
 const OVERDUE_MONTHS = 6;
-const OVERDUE_FINE = 25;
+const OVERDUE_FINE = 25; // This will be displayed as KES
 
 export default function AdminPaymentsPage() {
   const [luggageList, setLuggageList] = useState<LuggageItem[]>(mockLuggageItems);
@@ -50,7 +50,7 @@ export default function AdminPaymentsPage() {
       <CardHeader>
         <CardTitle className="font-headline text-3xl">Overdue Payments</CardTitle>
         <CardDescription>
-          The following items have been in storage for over {OVERDUE_MONTHS} months and require a fine of ${OVERDUE_FINE.toFixed(2)} to be collected.
+          The following items have been in storage for over {OVERDUE_MONTHS} months and require a fine of KES {OVERDUE_FINE.toFixed(2)} to be collected.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -92,7 +92,7 @@ export default function AdminPaymentsPage() {
                         <AlertDialogHeader>
                           <AlertDialogTitle>Confirm Payment and Collection</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This will clear the ${OVERDUE_FINE.toFixed(2)} fine for luggage ID{' '}
+                            This will clear the KES {OVERDUE_FINE.toFixed(2)} fine for luggage ID{' '}
                             <span className="font-mono font-bold">{item.id}</span> and mark it as "Collected". This action cannot be undone.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
@@ -115,3 +115,5 @@ export default function AdminPaymentsPage() {
     </Card>
   );
 }
+
+    

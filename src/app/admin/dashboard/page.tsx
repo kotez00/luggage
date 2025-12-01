@@ -27,7 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 const TOTAL_CAPACITY = 100;
 const QR_SCANNER_ID = "qr-scanner-region";
 const OVERDUE_MONTHS = 6;
-const OVERDUE_FINE = 25;
+const OVERDUE_FINE = 25; // This will be displayed as KES
 
 export default function AdminDashboardPage() {
   const [luggageList, setLuggageList] = useState<LuggageItem[]>(mockLuggageItems);
@@ -275,17 +275,23 @@ export default function AdminDashboardPage() {
             </div>
             <div className="flex justify-between items-center rounded-md border p-4">
               <span className="text-muted-foreground">Fine Amount</span>
-              <span className="text-lg font-bold text-destructive">${OVERDUE_FINE.toFixed(2)}</span>
+              <span className="text-lg font-bold text-destructive">KES {OVERDUE_FINE.toFixed(2)}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+               <Button onClick={handlePaymentConfirmation}>
+                <CreditCard className="mr-2 h-4 w-4" />
+                Pay with M-Pesa
+              </Button>
+               <Button onClick={handlePaymentConfirmation}>
+                <CreditCard className="mr-2 h-4 w-4" />
+                Pay with Airtel Money
+              </Button>
             </div>
             <p className="text-xs text-center text-muted-foreground">This is a simulated payment screen.</p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setPaymentDialogOpen(false); setItemForPayment(null); }}>
               Cancel
-            </Button>
-            <Button onClick={handlePaymentConfirmation}>
-              <CreditCard className="mr-2 h-4 w-4" />
-              Confirm Payment
             </Button>
           </DialogFooter>
         </DialogContent>
