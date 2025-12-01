@@ -116,18 +116,44 @@ interface jsPDFWithAutoTable extends jsPDF {
   autoTable: (options: any) => jsPDF;
 }
 
-export function downloadReportAsPdf(items: LuggageItem[], title: string) {
+export async function downloadReportAsPdf(items: LuggageItem[], title: string) {
   const doc = new jsPDF() as jsPDFWithAutoTable;
+
+  // Add Logo
+  try {
+    const logoImg = new Image();
+    logoImg.src = '/images/logo.jpg';
+    await new Promise(resolve => { logoImg.onload = resolve; });
+    doc.addImage(logoImg, 'JPEG', 14, 15, 20, 20);
+  } catch (e) {
+    console.error("Could not add logo to PDF report", e);
+  }
   
+  // Add Header
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text(`Umma LuggageTrack - ${title} Report`, 14, 22);
+  doc.text(`Umma LuggageTrack - ${title} Report`, 40, 22);
   doc.setFontSize(10);
   doc.setTextColor(100);
-  doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 30);
+  doc.text(`Generated on: ${new Date().toLocaleString()}`, 40, 30);
+  
+  // Add Watermark
+  const pageCount = doc.internal.pages.length;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(72);
+  doc.setTextColor(230, 230, 230);
+  for(let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.text('DRAFT', doc.internal.pageSize.width / 2, doc.internal.pageSize.height / 2, {
+      angle: -45,
+      align: 'center',
+    });
+  }
+  doc.setTextColor(0, 0, 0);
 
+  // Add Table
   doc.autoTable({
-    startY: 40,
+    startY: 45,
     head: [['ID', 'Description', 'Status', 'Registered', 'Collected', 'Location']],
     body: items.map(item => [
       item.id,
