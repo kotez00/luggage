@@ -1,0 +1,12 @@
+{
+  "storageLocations": [
+    { "id": "loc-01", "name": "A1-01", "status": "Occupied" },
+    { "id": "loc-02", "name": "A1-02", "status": "Available" },
+    { "id": "loc-03", "name": "A1-03", "status": "Available" },
+    { "id": "loc-04", "name": "A1-04", "status": "Available" },
+    { "id": "loc-05", "name": "A2-08", "status": "Occupied" },
+    { "id": "loc-06", "name": "B1-05", "status": "Occupied" },
+    { "id": "loc-07", "name": "C2-15", "status": "Occupied" },
+    { "id": "loc-08", "name": "D1-11", "status": "Occupied" }
+  ]
+}

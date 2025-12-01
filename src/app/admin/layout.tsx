@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, BarChart3, Coins } from 'lucide-react';
+import { LayoutDashboard, BarChart3, Coins, Warehouse } from 'lucide-react';
 import { SidebarProvider, Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarContent, SidebarHeader } from '@/components/ui/sidebar';
 import { Logo } from '@/components/icons/logo';
 import { Header } from '@/components/layout/header';
@@ -11,6 +11,7 @@ const navItems = [
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
   { href: '/admin/payments', label: 'Payments', icon: Coins },
+  { href: '/admin/storage', label: 'Storage', icon: Warehouse },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
