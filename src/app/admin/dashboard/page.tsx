@@ -310,7 +310,7 @@ export default function AdminDashboardPage() {
               <span className="text-muted-foreground">Fine Amount</span>
               <span className="text-lg font-bold text-destructive">KES {fineInfo?.fine.toFixed(2)}</span>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                <Button onClick={handlePaymentConfirmation}>
                 <CreditCard className="mr-2 h-4 w-4" />
                 Pay with M-Pesa
@@ -318,6 +318,10 @@ export default function AdminDashboardPage() {
                <Button onClick={handlePaymentConfirmation}>
                 <CreditCard className="mr-2 h-4 w-4" />
                 Pay with Airtel Money
+              </Button>
+               <Button onClick={handlePaymentConfirmation}>
+                <CreditCard className="mr-2 h-4 w-4" />
+                Pay with Pesalink
               </Button>
             </div>
             <p className="text-xs text-center text-muted-foreground">This is a simulated payment screen.</p>
