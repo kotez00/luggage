@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { mockLuggageItems } from '@/lib/data';
 import type { LuggageItem } from '@/lib/data';
-import { differenceInMonths, parseISO, formatDistanceToNow } from 'date-fns';
+import { differenceInDays, addDays, parseISO, isPast, formatDistanceToNow } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -22,16 +22,31 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 
-const OVERDUE_MONTHS = 6;
-const OVERDUE_FINE = 25; // This will be displayed as KES
+const LATE_FEE_GRACE_PERIOD_DAYS = 14;
+const DAILY_LATE_FEE = 15; // KES
+
+const calculateFine = (item: LuggageItem): { isOverdue: boolean, fine: number, daysOverdue: number } => {
+    if (item.status !== 'Stored') return { isOverdue: false, fine: 0, daysOverdue: 0 };
+    
+    const deadline = parseISO(item.collectionDeadline);
+    const fineStartDate = addDays(deadline, LATE_FEE_GRACE_PERIOD_DAYS);
+
+    if (isPast(fineStartDate)) {
+        const daysOverdue = differenceInDays(new Date(), fineStartDate);
+        const fine = daysOverdue * DAILY_LATE_FEE;
+        return { isOverdue: true, fine: Math.max(0, fine), daysOverdue };
+    }
+    
+    return { isOverdue: false, fine: 0, daysOverdue: 0 };
+};
 
 export default function AdminPaymentsPage() {
   const [luggageList, setLuggageList] = useState<LuggageItem[]>(mockLuggageItems);
   const { toast } = useToast();
 
-  const overdueItems = luggageList.filter(
-    item => item.status === 'Stored' && differenceInMonths(new Date(), parseISO(item.registrationDate)) > OVERDUE_MONTHS
-  );
+  const overdueItems = luggageList
+    .map(item => ({ item, fineInfo: calculateFine(item) }))
+    .filter(({ fineInfo }) => fineInfo.isOverdue);
 
   const handlePayment = (id: string) => {
     setLuggageList(prevList =>
@@ -50,7 +65,7 @@ export default function AdminPaymentsPage() {
       <CardHeader>
         <CardTitle className="font-headline text-3xl">Overdue Payments</CardTitle>
         <CardDescription>
-          The following items have been in storage for over {OVERDUE_MONTHS} months and require a fine of KES {OVERDUE_FINE.toFixed(2)} to be collected.
+           The following items were not collected by their deadline. A fine of KES {DAILY_LATE_FEE.toFixed(2)} per day is applied after a {LATE_FEE_GRACE_PERIOD_DAYS}-day grace period.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -63,23 +78,23 @@ export default function AdminPaymentsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>ID</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead>Registered</TableHead>
-                <TableHead>Time in Storage</TableHead>
+                <TableHead>Days Overdue</TableHead>
+                <TableHead>Fine Amount</TableHead>
+                <TableHead>Collection Deadline</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {overdueItems.map(item => (
+              {overdueItems.map(({ item, fineInfo }) => (
                 <TableRow key={item.id}>
                   <TableCell className="font-mono">{item.id}</TableCell>
-                  <TableCell className="max-w-[250px] truncate">{item.description}</TableCell>
-                  <TableCell>{new Date(item.registrationDate).toLocaleDateString()}</TableCell>
                   <TableCell>
-                    <Badge variant="destructive">
-                      {formatDistanceToNow(parseISO(item.registrationDate))}
-                    </Badge>
+                      <Badge variant="destructive">
+                        {fineInfo.daysOverdue} day(s)
+                      </Badge>
                   </TableCell>
+                  <TableCell className="font-semibold">KES {fineInfo.fine.toFixed(2)}</TableCell>
+                  <TableCell>{new Date(item.collectionDeadline).toLocaleDateString()}</TableCell>
                   <TableCell className="text-right">
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
@@ -92,7 +107,7 @@ export default function AdminPaymentsPage() {
                         <AlertDialogHeader>
                           <AlertDialogTitle>Confirm Payment and Collection</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This will clear the KES {OVERDUE_FINE.toFixed(2)} fine for luggage ID{' '}
+                            This will clear the KES {fineInfo.fine.toFixed(2)} fine for luggage ID{' '}
                             <span className="font-mono font-bold">{item.id}</span> and mark it as "Collected". This action cannot be undone.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
@@ -115,5 +130,3 @@ export default function AdminPaymentsPage() {
     </Card>
   );
 }
-
-    

@@ -21,15 +21,15 @@ import {
 } from '@/components/ui/dialog';
 import { Html5QrcodeScanner, type Html5QrcodeError, type Html5QrcodeResult } from 'html5-qrcode';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { differenceInMonths, parseISO } from 'date-fns';
+import { differenceInDays, addDays, parseISO, isPast } from 'date-fns';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import QRCode from 'react-qr-code';
 import { downloadQrCodeAsPdf } from '@/lib/utils';
 
 const TOTAL_CAPACITY = 100;
 const QR_SCANNER_ID = "qr-scanner-region";
-const OVERDUE_MONTHS = 6;
-const OVERDUE_FINE = 25; // This will be displayed as KES
+const LATE_FEE_GRACE_PERIOD_DAYS = 14;
+const DAILY_LATE_FEE = 15; // KES
 
 export default function AdminDashboardPage() {
   const [luggageList, setLuggageList] = useState<LuggageItem[]>(mockLuggageItems);
@@ -101,9 +101,18 @@ export default function AdminDashboardPage() {
       }
     };
   }, [isScannerOpen]);
+  
+  const calculateFine = (item: LuggageItem): { isOverdue: boolean, fine: number } => {
+    const deadline = parseISO(item.collectionDeadline);
+    const fineStartDate = addDays(deadline, LATE_FEE_GRACE_PERIOD_DAYS);
 
-  const isOverdue = (item: LuggageItem) => {
-    return differenceInMonths(new Date(), parseISO(item.registrationDate)) > OVERDUE_MONTHS;
+    if (isPast(fineStartDate)) {
+        const daysOverdue = differenceInDays(new Date(), fineStartDate);
+        const fine = daysOverdue * DAILY_LATE_FEE;
+        return { isOverdue: true, fine: Math.max(0, fine) };
+    }
+    
+    return { isOverdue: false, fine: 0 };
   };
 
   const handleScan = (id: string) => {
@@ -117,8 +126,10 @@ export default function AdminDashboardPage() {
       });
       return;
     }
+    
+    const { isOverdue } = calculateFine(item);
 
-    if (isOverdue(item)) {
+    if (isOverdue) {
       setItemForPayment(item);
       setPaymentDialogOpen(true);
     } else {
@@ -159,6 +170,9 @@ export default function AdminDashboardPage() {
       }
     }
   };
+  
+  const fineInfo = itemForPayment ? calculateFine(itemForPayment) : null;
+
 
   const filteredLuggage = luggageList
     .filter(item => {
@@ -284,7 +298,7 @@ export default function AdminDashboardPage() {
               Payment Required: Overdue Item
             </DialogTitle>
             <DialogDescription>
-              This item has been in storage for longer than {OVERDUE_MONTHS} months. A fine is required for collection.
+               This item is overdue. A fine of KES {DAILY_LATE_FEE} per day is required for collection, starting 2 weeks after the collection deadline.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">
@@ -294,7 +308,7 @@ export default function AdminDashboardPage() {
             </div>
             <div className="flex justify-between items-center rounded-md border p-4">
               <span className="text-muted-foreground">Fine Amount</span>
-              <span className="text-lg font-bold text-destructive">KES {OVERDUE_FINE.toFixed(2)}</span>
+              <span className="text-lg font-bold text-destructive">KES {fineInfo?.fine.toFixed(2)}</span>
             </div>
             <div className="grid grid-cols-2 gap-4">
                <Button onClick={handlePaymentConfirmation}>

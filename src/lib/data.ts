@@ -1,4 +1,4 @@
-import { subMonths, format } from 'date-fns';
+import { subMonths, format, addDays } from 'date-fns';
 
 export type LuggageItem = {
   id: string;
@@ -13,6 +13,7 @@ export type LuggageItem = {
   storageLocation: string;
   status: 'Stored' | 'Collected';
   registrationDate: string; // YYYY-MM-DD
+  collectionDeadline: string; // YYYY-MM-DD
   collectionDate: string | null; // YYYY-MM-DD
 };
 
@@ -28,6 +29,7 @@ export const mockLuggageItems: LuggageItem[] = [
     storageLocation: 'A1-01',
     status: 'Stored',
     registrationDate: format(subMonths(now, 1), 'yyyy-MM-dd'),
+    collectionDeadline: format(addDays(now, 10), 'yyyy-MM-dd'),
     collectionDate: null,
   },
   {
@@ -39,6 +41,7 @@ export const mockLuggageItems: LuggageItem[] = [
     storageLocation: 'C2-15',
     status: 'Stored',
     registrationDate: format(subMonths(now, 0), 'yyyy-MM-dd'),
+    collectionDeadline: format(addDays(now, 30), 'yyyy-MM-dd'),
     collectionDate: null,
   },
   {
@@ -50,6 +53,7 @@ export const mockLuggageItems: LuggageItem[] = [
     storageLocation: 'B1-05',
     status: 'Collected',
     registrationDate: format(subMonths(now, 4), 'yyyy-MM-dd'),
+    collectionDeadline: format(subMonths(now, 3), 'yyyy-MM-dd'),
     collectionDate: format(subMonths(now, 1), 'yyyy-MM-dd'),
   },
   {
@@ -60,7 +64,8 @@ export const mockLuggageItems: LuggageItem[] = [
     dimensions: { length: 65, width: 35, height: 35 },
     storageLocation: 'A2-08',
     status: 'Stored',
-    registrationDate: format(subMonths(now, 7), 'yyyy-MM-dd'),
+    registrationDate: format(subMonths(now, 2), 'yyyy-MM-dd'),
+    collectionDeadline: format(subMonths(now, 1), 'yyyy-MM-dd'),
     collectionDate: null,
   },
   {
@@ -71,7 +76,8 @@ export const mockLuggageItems: LuggageItem[] = [
     dimensions: { length: 55, width: 40, height: 20 },
     storageLocation: 'D1-11',
     status: 'Stored',
-    registrationDate: format(subMonths(now, 10), 'yyyy-MM-dd'),
+    registrationDate: format(subMonths(now, 3), 'yyyy-MM-dd'),
+    collectionDeadline: format(subMonths(now, 2), 'yyyy-MM-dd'),
     collectionDate: null,
   },
 ];

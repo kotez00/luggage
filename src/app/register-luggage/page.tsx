@@ -27,9 +27,13 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { CheckCircle, Download } from 'lucide-react';
+import { CheckCircle, Download, Calendar as CalendarIcon } from 'lucide-react';
 import { downloadQrCodeAsPdf } from '@/lib/utils';
 import type { LuggageItem } from '@/lib/data';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 const formSchema = z.object({
   description: z.string().min(10, 'Description must be at least 10 characters.'),
@@ -38,6 +42,9 @@ const formSchema = z.object({
   width: z.coerce.number().min(1, 'Width must be a positive number.'),
   height: z.coerce.number().min(1, 'Height must be a positive number.'),
   storageLocation: z.string().regex(/^[A-Z][0-9]-[0-9]{2}$/, 'Invalid location format (e.g., A1-01).'),
+  collectionDeadline: z.date({
+    required_error: "A collection deadline is required.",
+  }),
 });
 
 export default function RegisterLuggagePage() {
@@ -73,6 +80,7 @@ export default function RegisterLuggagePage() {
       id: newId,
       description: values.description,
       registrationDate: new Date().toISOString().split('T')[0],
+      collectionDeadline: format(values.collectionDeadline, 'yyyy-MM-dd'),
     };
     setGeneratedItem(newItem);
     setDialogOpen(true);
@@ -137,6 +145,51 @@ export default function RegisterLuggagePage() {
                   )}
                 />
               </div>
+
+               <FormField
+                control={form.control}
+                name="collectionDeadline"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Collection Deadline</FormLabel>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant={"outline"}
+                            className={cn(
+                              "w-[240px] pl-3 text-left font-normal",
+                              !field.value && "text-muted-foreground"
+                            )}
+                          >
+                            {field.value ? (
+                              format(field.value, "PPP")
+                            ) : (
+                              <span>Pick a date</span>
+                            )}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={field.value}
+                          onSelect={field.onChange}
+                          disabled={(date) =>
+                            date < new Date() || date < new Date("1900-01-01")
+                          }
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <FormDescription>
+                      The date by which luggage should be collected to avoid fines.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <div>
                 <FormLabel>Dimensions (cm)</FormLabel>
