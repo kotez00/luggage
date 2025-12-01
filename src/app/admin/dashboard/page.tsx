@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Search, PackageCheck, QrCode, CreditCard, AlertCircle } from 'lucide-react';
+import { Search, PackageCheck, QrCode, CreditCard, AlertCircle, Download, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
@@ -23,6 +23,8 @@ import { Html5QrcodeScanner, type Html5QrcodeError, type Html5QrcodeResult } fro
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { differenceInMonths, parseISO } from 'date-fns';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import QRCode from 'react-qr-code';
+import { downloadQrCodeAsPdf } from '@/lib/utils';
 
 const TOTAL_CAPACITY = 100;
 const QR_SCANNER_ID = "qr-scanner-region";
@@ -36,8 +38,11 @@ export default function AdminDashboardPage() {
   const [isScannerOpen, setScannerOpen] = useState(false);
   const [isPaymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [itemForPayment, setItemForPayment] = useState<LuggageItem | null>(null);
+  const [isQrDialogOpen, setQrDialogOpen] = useState(false);
+  const [itemForQrCode, setItemForQrCode] = useState<LuggageItem | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
+  const qrCodeRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
   const storedItemsCount = luggageList.filter(item => item.status === 'Stored').length;
@@ -140,6 +145,20 @@ export default function AdminDashboardPage() {
     setPaymentDialogOpen(false);
     setItemForPayment(null);
   };
+  
+  const handleGenerateQr = (item: LuggageItem) => {
+    setItemForQrCode(item);
+    setQrDialogOpen(true);
+  };
+
+  const handleDownload = () => {
+    if (qrCodeRef.current && itemForQrCode) {
+      const svgElement = qrCodeRef.current.querySelector("svg");
+      if (svgElement) {
+        downloadQrCodeAsPdf(svgElement, itemForQrCode);
+      }
+    }
+  };
 
   const filteredLuggage = luggageList
     .filter(item => {
@@ -217,13 +236,13 @@ export default function AdminDashboardPage() {
                 <TabsTrigger value="collected">Collected</TabsTrigger>
               </TabsList>
               <TabsContent value="all">
-                 <LuggageTable items={filteredLuggage} onCollect={handleScan} />
+                 <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} />
               </TabsContent>
               <TabsContent value="stored">
-                <LuggageTable items={filteredLuggage} onCollect={handleScan} />
+                <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} />
               </TabsContent>
               <TabsContent value="collected">
-                <LuggageTable items={filteredLuggage} onCollect={handleScan} />
+                <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} />
               </TabsContent>
             </Tabs>
           </CardContent>
@@ -296,6 +315,35 @@ export default function AdminDashboardPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      
+      <Dialog open={isQrDialogOpen} onOpenChange={setQrDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-headline text-2xl">Luggage QR Code</DialogTitle>
+            <DialogDescription>
+              Download the PDF tag for item <span className="font-mono">{itemForQrCode?.id}</span>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center justify-center space-y-4 py-4">
+            {itemForQrCode?.id && (
+              <div className="p-4 bg-white rounded-lg" ref={qrCodeRef}>
+                <QRCode value={itemForQrCode.id} size={128} />
+              </div>
+            )}
+            <div className="text-center">
+              <p className="text-sm text-muted-foreground">Unique Luggage ID</p>
+              <p className="text-2xl font-bold font-mono tracking-widest text-primary">{itemForQrCode?.id}</p>
+            </div>
+          </div>
+          <DialogFooter className="sm:justify-between sm:flex-row-reverse">
+             <Button onClick={() => setQrDialogOpen(false)}>Close</Button>
+             <Button variant="outline" onClick={handleDownload}>
+              <Download className="mr-2 h-4 w-4" />
+              Download PDF Tag
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -303,9 +351,10 @@ export default function AdminDashboardPage() {
 type LuggageTableProps = {
   items: LuggageItem[];
   onCollect: (id: string) => void;
+  onGenerateQr: (item: LuggageItem) => void;
 };
 
-function LuggageTable({ items, onCollect }: LuggageTableProps) {
+function LuggageTable({ items, onCollect, onGenerateQr }: LuggageTableProps) {
   if (items.length === 0) {
     return (
       <div className="text-center p-8 text-muted-foreground">
@@ -340,14 +389,24 @@ function LuggageTable({ items, onCollect }: LuggageTableProps) {
             <TableCell>{new Date(item.registrationDate).toLocaleDateString()}</TableCell>
             <TableCell className="text-right">
               {item.status === 'Stored' && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onCollect(item.id)}
-                >
-                  <PackageCheck className="mr-2 h-4 w-4" />
-                  Verify Collection
-                </Button>
+                <div className="flex gap-2 justify-end">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onGenerateQr(item)}
+                  >
+                    <FileText className="mr-2 h-4 w-4" />
+                    Generate Tag
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onCollect(item.id)}
+                  >
+                    <PackageCheck className="mr-2 h-4 w-4" />
+                    Verify
+                  </Button>
+                </div>
               )}
             </TableCell>
           </TableRow>
@@ -356,5 +415,3 @@ function LuggageTable({ items, onCollect }: LuggageTableProps) {
     </Table>
   );
 }
-
-    
