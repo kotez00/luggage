@@ -28,8 +28,6 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Logo } from '@/components/icons/logo';
 import { Separator } from '@/components/ui/separator';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 const formSchema = z.object({
   email: z.string().email('Invalid email address.'),
@@ -70,20 +68,11 @@ export default function LoginPage() {
 
     if (userRole === 'admin') {
       const adminSessionRef = doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`);
-      const newSessionData = {
+      await setDoc(adminSessionRef, {
           adminId: user.uid,
           loginTime: serverTimestamp(),
-      };
-      setDoc(adminSessionRef, newSessionData).then(() => {
-          router.push('/admin/dashboard');
-      }).catch(async (serverError) => {
-          const permissionError = new FirestorePermissionError({
-              path: adminSessionRef.path,
-              operation: 'create',
-              requestResourceData: newSessionData,
-          } satisfies SecurityRuleContext);
-          errorEmitter.emit('permission-error', permissionError);
       });
+      router.push('/admin/dashboard');
     } else {
       router.push('/dashboard');
     }
@@ -120,7 +109,7 @@ export default function LoginPage() {
     try {
       const result = await signInWithPopup(auth, provider);
       await handleSuccessfulLogin(result.user);
-    } catch (error: any) {
+    } catch (error: any) => {
       if (error.code === 'auth/account-exists-with-different-credential') {
          toast({
           variant: 'destructive',

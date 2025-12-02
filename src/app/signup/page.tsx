@@ -27,8 +27,6 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Logo } from '@/components/icons/logo';
 import { Separator } from '@/components/ui/separator';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 const formSchema = z
   .object({
@@ -80,20 +78,14 @@ export default function SignUpPage() {
 
     if (userRole === 'admin') {
       const adminSessionRef = doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`);
-      const newSessionData = {
+      await setDoc(adminSessionRef, {
         adminId: user.uid,
         loginTime: serverTimestamp(),
-      };
-      setDoc(adminSessionRef, newSessionData).then(() => {
-          router.push('/admin/dashboard');
-      }).catch(async (serverError) => {
-          const permissionError = new FirestorePermissionError({
-              path: adminSessionRef.path,
-              operation: 'create',
-              requestResourceData: newSessionData,
-          } satisfies SecurityRuleContext);
-          errorEmitter.emit('permission-error', permissionError);
       });
+    }
+
+    if (userRole === 'admin') {
+      router.push('/admin/dashboard');
     } else {
       router.push('/dashboard');
     }
@@ -120,22 +112,19 @@ export default function SignUpPage() {
       await updateProfile(user, { displayName });
 
       const userDocRef = doc(db, 'users', user.uid);
-      const newUserDoc = {
+      await setDoc(userDocRef, {
           uid: user.uid,
           email: user.email,
           displayName: displayName,
           role: userRole,
-      };
-
-      await setDoc(userDocRef, newUserDoc);
+      });
 
       if (userRole === 'admin') {
          const adminSessionRef = doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`);
-         const newSessionData = {
+         await setDoc(adminSessionRef, {
           adminId: user.uid,
           loginTime: serverTimestamp(),
-         };
-         await setDoc(adminSessionRef, newSessionData);
+         });
       }
 
       toast({
@@ -174,7 +163,7 @@ export default function SignUpPage() {
     try {
       const result = await signInWithPopup(auth, provider);
       await handleSuccessfulLogin(result.user, result.user.displayName);
-    } catch (error: any) {
+    } catch (error: any) => {
       if (error.code === 'auth/account-exists-with-different-credential') {
          toast({
           variant: 'destructive',
@@ -192,15 +181,15 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100 dark:from-blue-950 dark:via-purple-950 dark:to-pink-950">
-      <div className="w-full max-w-md p-8 space-y-6 bg-white/40 dark:bg-black/40 backdrop-blur-lg border border-white/30 dark:border-black/30 rounded-lg shadow-2xl">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100 dark:from-blue-950 dark:via-purple-950 dark:to-pink-950 p-4">
+      <div className="w-full max-w-lg bg-white/40 dark:bg-black/40 backdrop-blur-lg border border-white/30 dark:border-black/30 rounded-lg shadow-2xl p-8 space-y-6">
         <div className="text-center">
-          <Link href="/" className="inline-flex items-center gap-2 mb-4">
-            <Logo className="h-8 w-8 text-primary" />
-            <h1 className="text-xl font-bold font-headline text-primary">
-              Umma LuggageTrack
-            </h1>
-          </Link>
+            <div className="flex flex-col items-center gap-2 justify-center mb-4">
+                <Logo className="h-20 w-20 text-primary" />
+                <h1 className="text-3xl font-bold font-headline text-primary">
+                Umma LuggageTrack
+                </h1>
+            </div>
           <h2 className="text-2xl font-bold font-headline">Create an Account</h2>
           <p className="text-muted-foreground">
             Sign up to start tracking your luggage.
@@ -280,18 +269,29 @@ export default function SignUpPage() {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
+            <Button type="submit" className="w-full !mt-6" size="lg" disabled={isSubmitting}>
               {isSubmitting ? 'Creating Account...' : 'Create Account'}
             </Button>
           </form>
         </Form>
 
-        <Separator />
+         <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">
+                Or continue with
+                </span>
+            </div>
+        </div>
+
 
         <div className="space-y-4">
           <Button
             variant="outline"
             className="w-full"
+            size="lg"
             onClick={handleGoogleSignIn}
           >
             Sign Up with Google
