@@ -48,10 +48,21 @@ export default function LoginPage() {
   });
 
   const handleSuccessfulLogin = async (user: any) => {
-    const userDoc = await getDoc(doc(db, 'users', user.uid));
+    const userDocRef = doc(db, 'users', user.uid);
+    const userDoc = await getDoc(userDocRef);
     let userRole = 'student'; // Default role
+
     if (userDoc.exists()) {
       userRole = userDoc.data()?.role || 'student';
+    } else {
+        // If user logs in with Google for the first time, create their profile
+        userRole = user.email === 'admin@umma.ac.ke' ? 'admin' : 'student';
+        await setDoc(userDocRef, {
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName,
+            role: userRole,
+        });
     }
 
     if (userRole === 'admin') {
@@ -75,10 +86,16 @@ export default function LoginPage() {
       const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
       await handleSuccessfulLogin(userCredential.user);
     } catch (error: any) {
+       let description = 'An unexpected error occurred. Please try again.';
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+        description = 'Invalid email or password. Please check your credentials and try again.';
+      } else {
+        description = error.message;
+      }
       toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description: error.message,
+        description: description,
       });
     } finally {
       setIsSubmitting(false);
