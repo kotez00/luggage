@@ -3,6 +3,7 @@
 
 import { collection, writeBatch, doc } from 'firebase/firestore';
 import { mockLuggageItems } from './data';
+import storageLocations from './storage-locations.json';
 import { getFirestore } from 'firebase/firestore';
 import { firebaseApp } from '@/firebase/config';
 
@@ -18,12 +19,18 @@ const uidMap: { [key: string]: string } = {
     student4: "user_student4_uid"
 };
 
-export async function seedLuggageData() {
+export async function seedBackendData() {
     const db = getFirestore(firebaseApp);
     const batch = writeBatch(db);
 
+    // Seed Luggage Items
     mockLuggageItems.forEach((item) => {
         const ownerUid = uidMap[item.ownerId];
+        if (ownerUid && ownerUid.includes('_uid')) {
+             console.warn(`Skipping seed for ${item.ownerId} due to placeholder UID. Please update src/lib/seed.ts`);
+             return;
+        }
+
         if (ownerUid) {
             const luggageId = `UMMA-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
             const luggageRef = doc(db, `users/${ownerUid}/luggage`, luggageId);
@@ -37,12 +44,21 @@ export async function seedLuggageData() {
         }
     });
 
+    // Seed Storage Locations
+    storageLocations.storageLocations.forEach((location) => {
+        const locationRef = doc(collection(db, 'storage_locations'));
+        batch.set(locationRef, {
+            name: location.name,
+            status: location.status,
+        });
+    });
+
     try {
         await batch.commit();
-        console.log('Luggage data seeded successfully!');
-        return { success: true, message: 'Luggage data seeded successfully!' };
+        console.log('Backend data seeded successfully!');
+        return { success: true, message: 'Backend data seeded successfully!' };
     } catch (error) {
-        console.error('Error seeding luggage data:', error);
-        return { success: false, message: `Error seeding luggage data: ${error}` };
+        console.error('Error seeding backend data:', error);
+        return { success: false, message: `Error seeding backend data: ${error}` };
     }
 }

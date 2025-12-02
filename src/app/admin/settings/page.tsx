@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
+import { seedBackendData } from '@/lib/seed';
+import { AlertCircle, Database } from 'lucide-react';
 
 const DAILY_LATE_FEE = 10;
 const LATE_FEE_GRACE_PERIOD_DAYS = 14;
@@ -16,6 +18,7 @@ const LATE_FEE_GRACE_PERIOD_DAYS = 14;
 export default function AdminSettingsPage() {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isSeeding, setIsSeeding] = useState(false);
 
     const handleSaveChanges = () => {
         setIsSubmitting(true);
@@ -27,6 +30,24 @@ export default function AdminSettingsPage() {
             });
             setIsSubmitting(false);
         }, 1000);
+    };
+
+    const handleSeedData = async () => {
+        setIsSeeding(true);
+        const result = await seedBackendData();
+        if (result.success) {
+            toast({
+                title: 'Database Seeded',
+                description: 'Mock luggage and storage locations have been added.',
+            });
+        } else {
+            toast({
+                variant: 'destructive',
+                title: 'Seeding Failed',
+                description: result.message,
+            });
+        }
+        setIsSeeding(false);
     };
 
     return (
@@ -59,6 +80,33 @@ export default function AdminSettingsPage() {
                 </CardContent>
                 <CardFooter className="border-t px-6 py-4">
                     <p className="text-xs text-muted-foreground">To change these values, please contact system support.</p>
+                </CardFooter>
+            </Card>
+
+             <Card>
+                <CardHeader>
+                    <CardTitle>Developer Actions</CardTitle>
+                    <CardDescription>Actions for development and testing purposes.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 p-4 dark:bg-amber-950/50 dark:border-amber-800">
+                        <div className="space-y-1">
+                            <div className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-300">
+                                <Database className="h-5 w-5" />
+                                <span>Seed Database</span>
+                            </div>
+                            <p className="text-sm text-amber-800 dark:text-amber-400">Populate the database with mock luggage and storage locations for testing.</p>
+                        </div>
+                        <Button variant="outline" onClick={handleSeedData} disabled={isSeeding}>
+                            {isSeeding ? 'Seeding...' : 'Seed Data'}
+                        </Button>
+                    </div>
+                </CardContent>
+                 <CardFooter className="border-t px-6 py-4">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <AlertCircle className="h-4 w-4" />
+                        <span>Use this feature with caution as it will add new documents to your database.</span>
+                    </div>
                 </CardFooter>
             </Card>
 
