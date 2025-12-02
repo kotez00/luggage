@@ -14,7 +14,7 @@ import { differenceInDays, addDays, parseISO, isPast, format } from 'date-fns';
 const studentLuggage = mockLuggageItems.filter(item => item.ownerId === 'student1');
 
 const LATE_FEE_GRACE_PERIOD_DAYS = 14;
-const DAILY_LATE_FEE = 15; // KES
+const DAILY_LATE_FEE = 10; // KES
 
 const calculateFine = (item: LuggageItem): { isOverdue: boolean, fine: number, daysOverdue: number } => {
     if (item.status !== 'Stored') return { isOverdue: false, fine: 0, daysOverdue: 0 };
@@ -118,7 +118,7 @@ export default function StudentDashboardPage() {
                         <span>Collection Deadline: <span className="font-semibold text-foreground">{format(parseISO(item.collectionDeadline), "PPP")}</span></span>
                     </p>
                     <p className="text-sm text-muted-foreground">Location: {item.storageLocation}</p>
-                </div>
+                 </div>
               </CardContent>
               <CardFooter>
                   <Button variant="outline" className="w-full" onClick={() => handleDownload(item, index)}>

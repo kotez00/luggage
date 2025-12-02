@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 
-const DAILY_LATE_FEE = 15;
+const DAILY_LATE_FEE = 10;
 const LATE_FEE_GRACE_PERIOD_DAYS = 14;
 
 export default function AdminSettingsPage() {

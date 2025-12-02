@@ -32,7 +32,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLe
 const TOTAL_CAPACITY = 100;
 const QR_SCANNER_ID = "qr-scanner-region";
 const LATE_FEE_GRACE_PERIOD_DAYS = 14;
-const DAILY_LATE_FEE = 15; // KES
+const DAILY_LATE_FEE = 10; // KES
 
 export default function AdminDashboardPage() {
   const [luggageList, setLuggageList] = useState<LuggageItem[]>(mockLuggageItems);
@@ -186,6 +186,7 @@ export default function AdminDashboardPage() {
     })
     .filter(item =>
       item.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.admissionNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.storageLocation.toLowerCase().includes(searchTerm.toLowerCase())
     );
@@ -250,13 +251,13 @@ export default function AdminDashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle className="font-headline text-2xl">Track & Collect</CardTitle>
-              <CardDescription>Find an item by ID or scan a QR code to mark for collection.</CardDescription>
+              <CardDescription>Find an item by ID, admission number, or scan a QR code.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="flex w-full items-center space-x-2">
                 <Input
                   type="text"
-                  placeholder="e.g., UMMA-A5B2C"
+                  placeholder="e.g., UMMA-A5B2C or C026-01-0857/2021"
                   className="flex-1"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -467,6 +468,7 @@ function LuggageTable({ items, onCollect, onGenerateQr }: LuggageTableProps) {
       <TableHeader>
         <TableRow>
           <TableHead>ID</TableHead>
+          <TableHead>Admission No.</TableHead>
           <TableHead>Description</TableHead>
           <TableHead>Location</TableHead>
           <TableHead>Status</TableHead>
@@ -478,6 +480,7 @@ function LuggageTable({ items, onCollect, onGenerateQr }: LuggageTableProps) {
         {items.map(item => (
           <TableRow key={item.id}>
             <TableCell className="font-mono">{item.id}</TableCell>
+            <TableCell className="font-mono">{item.admissionNumber}</TableCell>
             <TableCell className="max-w-xs truncate">{item.description}</TableCell>
             <TableCell>{item.storageLocation}</TableCell>
             <TableCell>

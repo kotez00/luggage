@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/alert-dialog';
 
 const LATE_FEE_GRACE_PERIOD_DAYS = 14;
-const DAILY_LATE_FEE = 15; // KES
+const DAILY_LATE_FEE = 10; // KES
 
 const calculateFine = (item: LuggageItem): { isOverdue: boolean, fine: number, daysOverdue: number } => {
     if (item.status !== 'Stored') return { isOverdue: false, fine: 0, daysOverdue: 0 };
@@ -78,6 +78,7 @@ export default function AdminPaymentsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>ID</TableHead>
+                <TableHead>Admission No.</TableHead>
                 <TableHead>Days Overdue</TableHead>
                 <TableHead>Fine Amount</TableHead>
                 <TableHead>Collection Deadline</TableHead>
@@ -88,6 +89,7 @@ export default function AdminPaymentsPage() {
               {overdueItems.map(({ item, fineInfo }) => (
                 <TableRow key={item.id}>
                   <TableCell className="font-mono">{item.id}</TableCell>
+                  <TableCell className="font-mono">{item.admissionNumber}</TableCell>
                   <TableCell>
                       <Badge variant="destructive">
                         {fineInfo.daysOverdue} day(s)

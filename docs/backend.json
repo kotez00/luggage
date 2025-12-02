@@ -20,6 +20,7 @@
       "properties": {
         "id": { "type": "string" },
         "ownerId": { "type": "string", "description": "UID of the student owner." },
+        "admissionNumber": { "type": "string", "description": "The student's admission number." },
         "description": { "type": "string" },
         "weight": { "type": "number" },
         "dimensions": {
@@ -36,7 +37,7 @@
         "collectionDeadline": { "type": "string", "format": "date" },
         "collectionDate": { "type": "string", "format": "date" }
       },
-      "required": ["id", "ownerId", "description", "status", "registrationDate", "collectionDeadline"]
+      "required": ["id", "ownerId", "admissionNumber", "description", "status", "registrationDate", "collectionDeadline"]
     },
     "StorageLocation": {
       "title": "Storage Location",
