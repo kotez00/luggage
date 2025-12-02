@@ -85,6 +85,22 @@ export default function AdminPaymentsPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        <div className="mb-6 rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-950/30">
+            <h3 className="font-bold text-green-900 dark:text-green-200">M-Pesa Payment Details</h3>
+            <p className="text-sm text-green-800 dark:text-green-300">
+                To clear fines, please use the following details:
+            </p>
+            <div className="mt-2 flex space-x-8">
+                <div>
+                    <p className="text-xs text-muted-foreground">Paybill Number</p>
+                    <p className="font-mono font-bold">123456</p>
+                </div>
+                <div>
+                    <p className="text-xs text-muted-foreground">Account Number</p>
+                    <p className="font-mono font-bold">LUGGAGE</p>
+                </div>
+            </div>
+        </div>
         {overdueItems.length === 0 ? (
           <div className="text-center p-8 text-muted-foreground">
             There are no overdue items at this time.
@@ -148,5 +164,3 @@ export default function AdminPaymentsPage() {
     </Card>
   );
 }
-
-    
