@@ -185,7 +185,7 @@ export default function SignUpPage() {
       <div className="w-full max-w-lg bg-white/40 dark:bg-black/40 backdrop-blur-lg border border-white/30 dark:border-black/30 rounded-lg shadow-2xl p-8 space-y-6">
         <div className="text-center">
             <div className="flex flex-col items-center gap-2 justify-center mb-4">
-                <Logo className="h-20 w-20 text-primary" />
+                <Logo className="h-24 w-24 text-primary" />
                 <h1 className="text-3xl font-bold font-headline text-primary">
                 Umma LuggageTrack
                 </h1>
