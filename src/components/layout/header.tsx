@@ -11,12 +11,16 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Settings, LogOut, Download } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 
 interface HeaderProps {
   title: string;
 }
 
 export function Header({ title }: HeaderProps) {
+  const pathname = usePathname();
+  const settingsPath = pathname.startsWith('/admin') ? '/admin/settings' : '/settings';
+
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-4 md:px-6">
       <SidebarTrigger className="md:hidden" />
@@ -34,9 +38,11 @@ export function Header({ title }: HeaderProps) {
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel>My Account</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <Settings className="mr-2" />
-              <span>Settings</span>
+            <DropdownMenuItem asChild>
+              <Link href={settingsPath}>
+                <Settings className="mr-2" />
+                <span>Settings</span>
+              </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
