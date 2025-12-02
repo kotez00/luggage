@@ -1,5 +1,6 @@
+
 import { subMonths, format, addDays } from 'date-fns';
-import type { DocumentData, Firestore, QueryDocumentSnapshot, Timestamp, collection, writeBatch } from 'firebase/firestore';
+import { type DocumentData, type QueryDocumentSnapshot, Timestamp } from 'firebase/firestore';
 
 export type LuggageItem = {
   id: string;
