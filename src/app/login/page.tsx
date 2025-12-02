@@ -108,7 +108,7 @@ export default function LoginPage() {
     try {
       const result = await signInWithPopup(auth, provider);
       await handleSuccessfulLogin(result.user);
-    } catch (error: any) => {
+    } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Login Failed',
