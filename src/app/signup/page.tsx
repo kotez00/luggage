@@ -163,7 +163,7 @@ export default function SignUpPage() {
     try {
       const result = await signInWithPopup(auth, provider);
       await handleSuccessfulLogin(result.user, result.user.displayName);
-    } catch (error: any) => {
+    } catch (error: any) {
       if (error.code === 'auth/account-exists-with-different-credential') {
          toast({
           variant: 'destructive',
