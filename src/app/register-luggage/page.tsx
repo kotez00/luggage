@@ -33,6 +33,8 @@ import { downloadQrCodeAsPdf } from '@/lib/utils';
 import type { LuggageItem } from '@/lib/data';
 import { useFirebase } from '@/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 
 const formSchema = z.object({
@@ -84,7 +86,6 @@ export default function RegisterLuggagePage() {
       return;
     }
 
-    const newId = `UMMA-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
     const newItemData = {
       ownerId: user.uid,
       admissionNumber: values.admissionNumber,
@@ -102,10 +103,8 @@ export default function RegisterLuggagePage() {
       collectionDate: null,
     };
     
-    try {
-        const luggageCollectionRef = collection(db, `users/${user.uid}/luggage`);
-        const docRef = await addDoc(luggageCollectionRef, newItemData);
-
+    const luggageCollectionRef = collection(db, `users/${user.uid}/luggage`);
+    addDoc(luggageCollectionRef, newItemData).then((docRef) => {
         const finalItem: Partial<LuggageItem> = {
             id: docRef.id,
             ...newItemData,
@@ -120,14 +119,14 @@ export default function RegisterLuggagePage() {
             description: 'Your luggage has been registered.',
             variant: 'default',
         });
-    } catch (error) {
-        console.error("Error adding document: ", error);
-        toast({
-            variant: 'destructive',
-            title: 'Registration Failed',
-            description: 'Could not save luggage details. Please try again.',
-        });
-    }
+    }).catch(async (serverError) => {
+         const permissionError = new FirestorePermissionError({
+            path: luggageCollectionRef.path,
+            operation: 'create',
+            requestResourceData: newItemData,
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
+    });
   }
 
   return (
@@ -283,3 +282,5 @@ export default function RegisterLuggagePage() {
     </>
   );
 }
+
+    

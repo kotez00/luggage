@@ -28,6 +28,8 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Logo } from '@/components/icons/logo';
 import { Separator } from '@/components/ui/separator';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 const formSchema = z.object({
   email: z.string().email('Invalid email address.'),
@@ -67,11 +69,21 @@ export default function LoginPage() {
     }
 
     if (userRole === 'admin') {
-      await setDoc(doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`), {
-        adminId: user.uid,
-        loginTime: serverTimestamp(),
+      const adminSessionRef = doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`);
+      const newSessionData = {
+          adminId: user.uid,
+          loginTime: serverTimestamp(),
+      };
+      setDoc(adminSessionRef, newSessionData).then(() => {
+          router.push('/admin/dashboard');
+      }).catch(async (serverError) => {
+          const permissionError = new FirestorePermissionError({
+              path: adminSessionRef.path,
+              operation: 'create',
+              requestResourceData: newSessionData,
+          } satisfies SecurityRuleContext);
+          errorEmitter.emit('permission-error', permissionError);
       });
-      router.push('/admin/dashboard');
     } else {
       router.push('/dashboard');
     }
@@ -109,11 +121,19 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       await handleSuccessfulLogin(result.user);
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: error.message,
-      });
+      if (error.code === 'auth/account-exists-with-different-credential') {
+         toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description: 'An account with this email already exists. Please sign in with the original method.',
+        });
+      } else {
+        toast({
+            variant: 'destructive',
+            title: 'Login Failed',
+            description: error.message || 'An unexpected error occurred during Google sign-in.',
+        });
+      }
     }
   };
 
@@ -204,3 +224,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+    

@@ -27,6 +27,8 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Logo } from '@/components/icons/logo';
 import { Separator } from '@/components/ui/separator';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 const formSchema = z
   .object({
@@ -58,7 +60,7 @@ export default function SignUpPage() {
     },
   });
   
-  const handleSuccessfulLogin = async (user: any) => {
+  const handleSuccessfulLogin = async (user: any, displayName?: string) => {
     const userDocRef = doc(db, 'users', user.uid);
     const userDoc = await getDoc(userDocRef);
     let userRole = 'student'; // Default role
@@ -71,17 +73,27 @@ export default function SignUpPage() {
         await setDoc(userDocRef, {
             uid: user.uid,
             email: user.email,
-            displayName: user.displayName,
+            displayName: displayName || user.displayName,
             role: userRole,
         });
     }
 
     if (userRole === 'admin') {
-      await setDoc(doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`), {
+      const adminSessionRef = doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`);
+      const newSessionData = {
         adminId: user.uid,
         loginTime: serverTimestamp(),
+      };
+      setDoc(adminSessionRef, newSessionData).then(() => {
+          router.push('/admin/dashboard');
+      }).catch(async (serverError) => {
+          const permissionError = new FirestorePermissionError({
+              path: adminSessionRef.path,
+              operation: 'create',
+              requestResourceData: newSessionData,
+          } satisfies SecurityRuleContext);
+          errorEmitter.emit('permission-error', permissionError);
       });
-      router.push('/admin/dashboard');
     } else {
       router.push('/dashboard');
     }
@@ -103,23 +115,27 @@ export default function SignUpPage() {
       const user = userCredential.user;
       
       const userRole = values.email === 'admin@umma.ac.ke' ? 'admin' : 'student';
+      const displayName = `${values.firstName} ${values.lastName}`;
 
-      await updateProfile(user, {
-        displayName: `${values.firstName} ${values.lastName}`,
-      });
+      await updateProfile(user, { displayName });
 
-      await setDoc(doc(db, 'users', user.uid), {
-        uid: user.uid,
-        email: user.email,
-        displayName: `${values.firstName} ${values.lastName}`,
-        role: userRole,
-      });
+      const userDocRef = doc(db, 'users', user.uid);
+      const newUserDoc = {
+          uid: user.uid,
+          email: user.email,
+          displayName: displayName,
+          role: userRole,
+      };
+
+      await setDoc(userDocRef, newUserDoc);
 
       if (userRole === 'admin') {
-         await setDoc(doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`), {
+         const adminSessionRef = doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`);
+         const newSessionData = {
           adminId: user.uid,
           loginTime: serverTimestamp(),
-        });
+         };
+         await setDoc(adminSessionRef, newSessionData);
       }
 
       toast({
@@ -157,13 +173,21 @@ export default function SignUpPage() {
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
-      await handleSuccessfulLogin(result.user);
+      await handleSuccessfulLogin(result.user, result.user.displayName);
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: error.message,
-      });
+      if (error.code === 'auth/account-exists-with-different-credential') {
+         toast({
+          variant: 'destructive',
+          title: 'Sign-up Failed',
+          description: 'An account with this email already exists using a different sign-in method.',
+        });
+      } else {
+        toast({
+            variant: 'destructive',
+            title: 'Sign-up Failed',
+            description: error.message || 'An unexpected error occurred during Google sign-up.',
+        });
+      }
     }
   };
 
@@ -283,3 +307,5 @@ export default function SignUpPage() {
     </div>
   );
 }
+
+    

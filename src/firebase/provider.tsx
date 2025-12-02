@@ -15,9 +15,9 @@ import {
   type User,
 } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
-
 import { firebaseApp } from './config';
 import { type FirebaseApp } from 'firebase/app';
+import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 export type FirebaseContextValue = {
   auth: Auth;
@@ -62,6 +62,9 @@ export const FirebaseProvider = ({ children }: { children: ReactNode }) => {
   return (
     <FirebaseContext.Provider value={value}>
       {children}
+      <FirebaseErrorListener />
     </FirebaseContext.Provider>
   );
 };
+
+    

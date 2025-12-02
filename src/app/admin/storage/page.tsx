@@ -30,6 +30,8 @@ import { Badge } from '@/components/ui/badge';
 import { useCollection, useFirebase } from '@/firebase';
 import { collection, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 type StorageLocation = {
   id: string;
@@ -68,15 +70,32 @@ export default function AdminStoragePage() {
     if (editingLocation) {
       // Edit existing location
       const locRef = doc(db, 'storage_locations', editingLocation.id);
-      await updateDoc(locRef, { name: newLocationName });
-      toast({ title: 'Success', description: 'Location updated successfully.' });
+      const updatedData = { name: newLocationName };
+      updateDoc(locRef, updatedData).then(() => {
+        toast({ title: 'Success', description: 'Location updated successfully.' });
+      }).catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: locRef.path,
+            operation: 'update',
+            requestResourceData: updatedData,
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
+      });
+
     } else {
       // Add new location
-      await addDoc(collection(db, 'storage_locations'), {
-        name: newLocationName,
-        status: 'Available',
+      const newLocationData = { name: newLocationName, status: 'Available' };
+      const collRef = collection(db, 'storage_locations');
+      addDoc(collRef, newLocationData).then(() => {
+        toast({ title: 'Success', description: 'New location added.' });
+      }).catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: collRef.path,
+            operation: 'create',
+            requestResourceData: newLocationData,
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
       });
-      toast({ title: 'Success', description: 'New location added.' });
     }
     handleCloseForm();
   };
@@ -91,8 +110,16 @@ export default function AdminStoragePage() {
         return;
     }
     
-    await deleteDoc(doc(db, 'storage_locations', location.id));
-    toast({ title: 'Location Deleted', description: `Location ${location.name} has been removed.` });
+    const locRef = doc(db, 'storage_locations', location.id);
+    deleteDoc(locRef).then(() => {
+        toast({ title: 'Location Deleted', description: `Location ${location.name} has been removed.` });
+    }).catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: locRef.path,
+            operation: 'delete',
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
+    });
   };
   
   const statusColors = {
@@ -191,3 +218,5 @@ export default function AdminStoragePage() {
     </>
   );
 }
+
+    

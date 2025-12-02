@@ -24,6 +24,8 @@ import {
 import { useCollection, useFirebase } from '@/firebase';
 import { collectionGroup, query, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 const LATE_FEE_GRACE_PERIOD_DAYS = 14;
 const DAILY_LATE_FEE = 10; // KES
@@ -54,23 +56,24 @@ export default function AdminPaymentsPage() {
     .filter(({ fineInfo }) => fineInfo.isOverdue);
 
   const handlePayment = async (item: LuggageItem) => {
-    try {
-        const itemRef = doc(db, `users/${item.ownerId}/luggage`, item.id);
-        await updateDoc(itemRef, {
-            status: 'Collected',
-            collectionDate: serverTimestamp(),
-        });
+    const itemRef = doc(db, `users/${item.ownerId}/luggage`, item.id);
+    const updatedData = {
+        status: 'Collected',
+        collectionDate: serverTimestamp(),
+    };
+    updateDoc(itemRef, updatedData).then(() => {
         toast({
-        title: 'Payment Cleared',
-        description: `Fine for item ${item.id} has been cleared and it's marked as collected.`,
+            title: 'Payment Cleared',
+            description: `Fine for item ${item.id} has been cleared and it's marked as collected.`,
         });
-    } catch (e) {
-         toast({
-            variant: 'destructive',
-            title: 'Update Failed',
-            description: 'Could not update luggage status.',
-        });
-    }
+    }).catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: itemRef.path,
+            operation: 'update',
+            requestResourceData: updatedData,
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
+    });
   };
 
   return (
@@ -145,3 +148,5 @@ export default function AdminPaymentsPage() {
     </Card>
   );
 }
+
+    

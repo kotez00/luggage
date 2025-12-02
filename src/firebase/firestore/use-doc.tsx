@@ -4,6 +4,9 @@
 import { useState, useEffect } from 'react';
 import { onSnapshot, type DocumentReference, type DocumentData } from 'firebase/firestore';
 import { fromFirestore } from '@/lib/data';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
+
 
 export function useDoc<T>(ref: DocumentReference<DocumentData> | null) {
   const [data, setData] = useState<T | null>(null);
@@ -17,6 +20,7 @@ export function useDoc<T>(ref: DocumentReference<DocumentData> | null) {
       return;
     }
 
+    setLoading(true);
     const unsubscribe = onSnapshot(
       ref,
       (docSnapshot) => {
@@ -29,15 +33,24 @@ export function useDoc<T>(ref: DocumentReference<DocumentData> | null) {
         setLoading(false);
         setError(null);
       },
-      (err) => {
-        console.error('Error fetching document:', err);
+      async (err) => {
         setError(err);
         setLoading(false);
+
+        const permissionError = new FirestorePermissionError({
+            path: ref.path,
+            operation: 'get',
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
       }
     );
 
     return () => unsubscribe();
+  // The ref object is memoized in the component, so we can disable the exhaustive-deps rule here.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ref]);
 
   return { data, loading, error };
 }
+
+    

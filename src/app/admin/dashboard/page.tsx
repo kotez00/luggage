@@ -32,6 +32,8 @@ import { useCollection, useFirebase } from '@/firebase';
 import { collectionGroup, query, doc, updateDoc, serverTimestamp, getDocs, where } from 'firebase/firestore';
 import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 import { Skeleton } from '@/components/ui/skeleton';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 const TOTAL_CAPACITY = 100;
 const QR_SCANNER_ID = "qr-scanner-region";
@@ -164,23 +166,25 @@ export default function AdminDashboardPage() {
   }
 
   const markAsCollected = async (item: LuggageItem) => {
-    try {
-      const itemRef = doc(db, `users/${item.ownerId}/luggage`, item.id);
-      await updateDoc(itemRef, {
-        status: 'Collected',
-        collectionDate: serverTimestamp(),
-      });
-      toast({
-        title: 'Luggage Collected',
-        description: `Item ${item.id} has been marked as collected.`,
-      });
-    } catch(e) {
-       toast({
-        variant: 'destructive',
-        title: 'Update Failed',
-        description: 'Could not update luggage status.',
-      });
-    }
+    const itemRef = doc(db, `users/${item.ownerId}/luggage`, item.id);
+    const updatedData = {
+      status: 'Collected',
+      collectionDate: serverTimestamp(),
+    };
+    
+    updateDoc(itemRef, updatedData).then(() => {
+        toast({
+            title: 'Luggage Collected',
+            description: `Item ${item.id} has been marked as collected.`,
+        });
+    }).catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: itemRef.path,
+            operation: 'update',
+            requestResourceData: updatedData,
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
+    });
   };
   
   const handlePaymentConfirmation = async () => {
@@ -213,22 +217,22 @@ export default function AdminDashboardPage() {
 
   const handleSaveDeadline = async () => {
     if (itemForDeadline && selectedDeadline) {
-      try {
-        const itemRef = doc(db, `users/${itemForDeadline.ownerId}/luggage`, itemForDeadline.id);
-        await updateDoc(itemRef, {
-            collectionDeadline: selectedDeadline,
-        });
-        toast({
-            title: 'Deadline Updated',
-            description: `Collection deadline for item ${itemForDeadline.id} set to ${format(selectedDeadline, 'PPP')}.`,
-        });
-      } catch (e) {
-         toast({
-            variant: 'destructive',
-            title: 'Update Failed',
-            description: 'Could not set the deadline. Please try again.',
-        });
-      }
+      const itemRef = doc(db, `users/${itemForDeadline.ownerId}/luggage`, itemForDeadline.id);
+      const updatedData = { collectionDeadline: selectedDeadline };
+      
+      updateDoc(itemRef, updatedData).then(() => {
+          toast({
+              title: 'Deadline Updated',
+              description: `Collection deadline for item ${itemForDeadline.id} set to ${format(selectedDeadline, 'PPP')}.`,
+          });
+      }).catch(async (serverError) => {
+          const permissionError = new FirestorePermissionError({
+              path: itemRef.path,
+              operation: 'update',
+              requestResourceData: updatedData,
+          } satisfies SecurityRuleContext);
+          errorEmitter.emit('permission-error', permissionError);
+      });
     }
     setDeadlineDialogOpen(false);
     setItemForDeadline(null);
@@ -631,3 +635,5 @@ function LuggageTable({ items, onCollect, onGenerateQr, onSetDeadline }: Luggage
     </Table>
   );
 }
+
+    

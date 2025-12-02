@@ -4,6 +4,8 @@
 import { useState, useEffect } from 'react';
 import { onSnapshot, type Query, type DocumentData } from 'firebase/firestore';
 import { fromFirestore } from '@/lib/data';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 export function useCollection<T>(query: Query<DocumentData> | null) {
   const [data, setData] = useState<T[] | null>(null);
@@ -17,6 +19,7 @@ export function useCollection<T>(query: Query<DocumentData> | null) {
       return;
     }
 
+    setLoading(true);
     const unsubscribe = onSnapshot(
       query,
       (querySnapshot) => {
@@ -25,15 +28,24 @@ export function useCollection<T>(query: Query<DocumentData> | null) {
         setLoading(false);
         setError(null);
       },
-      (err) => {
-        console.error('Error fetching collection:', err);
+      async (err) => {
         setError(err);
         setLoading(false);
+        
+        const permissionError = new FirestorePermissionError({
+            path: (query as any)._query.path.segments.join('/'),
+            operation: 'list',
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
       }
     );
 
     return () => unsubscribe();
+  // The query object is memoized in the component, so we can disable the exhaustive-deps rule here.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   return { data, loading, error };
 }
+
+    
