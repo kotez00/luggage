@@ -192,8 +192,8 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary/50">
-      <div className="w-full max-w-md p-8 space-y-6 bg-background rounded-lg shadow-lg">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100 dark:from-blue-950 dark:via-purple-950 dark:to-pink-950">
+      <div className="w-full max-w-md p-8 space-y-6 bg-white/40 dark:bg-black/40 backdrop-blur-lg border border-white/30 dark:border-black/30 rounded-lg shadow-2xl">
         <div className="text-center">
           <Link href="/" className="inline-flex items-center gap-2 mb-4">
             <Logo className="h-8 w-8 text-primary" />
@@ -307,5 +307,3 @@ export default function SignUpPage() {
     </div>
   );
 }
-
-    

@@ -138,8 +138,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary/50 p-4">
-      <Card className="w-full max-w-lg">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100 dark:from-blue-950 dark:via-purple-950 dark:to-pink-950 p-4">
+      <Card className="w-full max-w-lg bg-white/40 dark:bg-black/40 backdrop-blur-lg border-white/30 dark:border-black/30 shadow-2xl">
         <CardHeader className="text-center">
             <div className="flex flex-col items-center gap-2 justify-center mb-4">
                 <Logo className="h-20 w-20 text-primary" />
@@ -197,7 +197,7 @@ export default function LoginPage() {
                     <span className="w-full border-t" />
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background px-2 text-muted-foreground">
+                    <span className="bg-card px-2 text-muted-foreground">
                     Or continue with
                     </span>
                 </div>
