@@ -1,5 +1,6 @@
 
 'use client';
+import * as React from 'react';
 import {
   getAuth,
   onAuthStateChanged,
@@ -10,7 +11,7 @@ import { getFirestore, type Firestore } from 'firebase/firestore';
 
 import { firebaseApp } from './config';
 import { type FirebaseApp } from 'firebase/app';
-import { useMemo, useState, useEffect, ReactNode } from 'react';
+import { useMemo, useState, useEffect, type ReactNode } from 'react';
 import { FirebaseProvider } from './provider';
 
 export function FirebaseClientProvider({ children }: { children: ReactNode }) {
