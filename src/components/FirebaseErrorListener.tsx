@@ -25,10 +25,7 @@ export function FirebaseErrorListener() {
 
   useEffect(() => {
     const handleError = (e: FirestorePermissionError) => {
-      console.error(
-        'Firestore Permission Error Caught by Listener:',
-        e.message
-      );
+      // Do not log here, just set the state to show the dialog.
       setError(e);
     };
 
@@ -77,7 +74,7 @@ export function FirebaseErrorListener() {
             <p className="font-bold">The following request was denied:</p>
             <div className="space-y-2">
                 <div><Badge variant="outline">Operation</Badge> <Badge variant="secondary" className="font-mono">{context.operation.toUpperCase()}</Badge></div>
-                <div><Badge variant="outline">Path</Badge> <code className="font-mono text-xs">{context.path}</code></div>
+                <div><Badge variant="outline">Path</Badge> <code className="font-mono text-xs">{context.path || '(Collection Group)'}</code></div>
                 {user ? (
                      <div><Badge variant="outline">Authenticated As</Badge> <code className="font-mono text-xs">{user.uid}</code></div>
                 ) : (
@@ -105,5 +102,3 @@ export function FirebaseErrorListener() {
     </AlertDialog>
   );
 }
-
-    
