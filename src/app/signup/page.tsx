@@ -103,7 +103,7 @@ export default function SignUpPage() {
       toast({
         variant: 'destructive',
         title: 'Sign Up Failed',
-        description: error.message,
+        description: error.code === 'auth/email-already-in-use' ? 'This email is already registered.' : error.message,
       });
     } finally {
       setIsSubmitting(false);
@@ -122,7 +122,7 @@ export default function SignUpPage() {
         email: user.email,
         displayName: user.displayName,
         role: userRole,
-      });
+      }, { merge: true });
 
       if (userRole === 'admin') {
          await setDoc(doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`), {
