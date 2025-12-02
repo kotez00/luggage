@@ -15,6 +15,7 @@ import {
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Form,
   FormControl,
@@ -107,7 +108,7 @@ export default function LoginPage() {
     try {
       const result = await signInWithPopup(auth, provider);
       await handleSuccessfulLogin(result.user);
-    } catch (error: any) {
+    } catch (error: any) => {
       toast({
         variant: 'destructive',
         title: 'Login Failed',
@@ -117,75 +118,89 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary/50">
-      <div className="w-full max-w-md p-8 space-y-8 bg-background rounded-lg shadow-lg">
-        <div className="text-center">
-          <Link href="/" className="inline-flex items-center gap-2 mb-4">
-            <Logo className="h-8 w-8 text-primary" />
-            <h1 className="text-xl font-bold font-headline text-primary">
-              Umma LuggageTrack
-            </h1>
-          </Link>
-          <h2 className="text-2xl font-bold font-headline">Welcome Back</h2>
-          <p className="text-muted-foreground">
-            Sign in to access your dashboard.
-          </p>
-        </div>
-
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="email"
-                      placeholder="student@umma.ac.ke"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Password</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="********" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing In...' : 'Sign In'}
-            </Button>
-          </form>
-        </Form>
-        <Separator />
-        <div className="space-y-4">
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={handleGoogleSignIn}
-          >
-            Sign In with Google
-          </Button>
-          <p className="text-center text-sm text-muted-foreground">
-            Don't have an account?{' '}
-            <Link href="/signup" className="font-medium text-primary">
-              Sign up
+    <div className="flex min-h-screen items-center justify-center bg-secondary/50 p-4">
+      <Card className="w-full max-w-lg">
+        <CardHeader className="text-center">
+            <Link href="/" className="inline-flex items-center gap-3 justify-center mb-4">
+                <Logo className="h-10 w-10 text-primary" />
+                <h1 className="text-2xl font-bold font-headline text-primary">
+                Umma LuggageTrack
+                </h1>
             </Link>
-          </p>
-        </div>
-      </div>
+          <CardTitle className="font-headline text-3xl">Welcome Back</CardTitle>
+          <CardDescription>
+            Sign in to access your student or admin dashboard.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="space-y-6">
+            <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                        <Input
+                        type="email"
+                        placeholder="student@umma.ac.ke"
+                        {...field}
+                        />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                        <Input type="password" placeholder="••••••••" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <Button type="submit" className="w-full !mt-6" size="lg" disabled={isSubmitting}>
+                {isSubmitting ? 'Signing In...' : 'Sign In'}
+                </Button>
+            </form>
+            </Form>
+            
+            <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-background px-2 text-muted-foreground">
+                    Or continue with
+                    </span>
+                </div>
+            </div>
+
+            <Button
+                variant="outline"
+                className="w-full"
+                size="lg"
+                onClick={handleGoogleSignIn}
+            >
+                Sign In with Google
+            </Button>
+        </CardContent>
+        <CardFooter className="justify-center">
+             <p className="text-center text-sm text-muted-foreground">
+                Don't have an account?{' '}
+                <Link href="/signup" className="font-medium text-primary hover:underline">
+                Sign up
+                </Link>
+            </p>
+        </CardFooter>
+      </Card>
     </div>
   );
 }
