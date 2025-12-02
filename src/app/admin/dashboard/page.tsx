@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Search, PackageCheck, QrCode, CreditCard, AlertCircle, Download, FileText, PieChart as PieChartIcon, BarChart3 } from 'lucide-react';
+import { Search, PackageCheck, QrCode, CreditCard, AlertCircle, Download, FileText, PieChart as PieChartIcon, BarChart3, Calendar as CalendarIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
@@ -27,6 +27,7 @@ import QRCode from 'react-qr-code';
 import { downloadQrCodeAsPdf } from '@/lib/utils';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Pie, PieChart, Cell } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
+import { Calendar } from '@/components/ui/calendar';
 
 
 const TOTAL_CAPACITY = 100;
@@ -43,6 +44,9 @@ export default function AdminDashboardPage() {
   const [itemForPayment, setItemForPayment] = useState<LuggageItem | null>(null);
   const [isQrDialogOpen, setQrDialogOpen] = useState(false);
   const [itemForQrCode, setItemForQrCode] = useState<LuggageItem | null>(null);
+  const [isDeadlineDialogOpen, setDeadlineDialogOpen] = useState(false);
+  const [itemForDeadline, setItemForDeadline] = useState<LuggageItem | null>(null);
+  const [selectedDeadline, setSelectedDeadline] = useState<Date | undefined>(undefined);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const qrCodeRef = useRef<HTMLDivElement>(null);
@@ -106,6 +110,9 @@ export default function AdminDashboardPage() {
   }, [isScannerOpen]);
   
   const calculateFine = (item: LuggageItem): { isOverdue: boolean, fine: number } => {
+    if (item.collectionDeadline === 'Not Set') {
+        return { isOverdue: false, fine: 0 };
+    }
     const deadline = parseISO(item.collectionDeadline);
     const fineStartDate = addDays(deadline, LATE_FEE_GRACE_PERIOD_DAYS);
 
@@ -172,6 +179,28 @@ export default function AdminDashboardPage() {
         downloadQrCodeAsPdf(svgElement, itemForQrCode);
       }
     }
+  };
+
+  const handleOpenDeadlineDialog = (item: LuggageItem) => {
+    setItemForDeadline(item);
+    setSelectedDeadline(item.collectionDeadline !== 'Not Set' ? parseISO(item.collectionDeadline) : new Date());
+    setDeadlineDialogOpen(true);
+  };
+
+  const handleSaveDeadline = () => {
+    if (itemForDeadline && selectedDeadline) {
+      setLuggageList(prevList =>
+        prevList.map(item =>
+          item.id === itemForDeadline.id ? { ...item, collectionDeadline: format(selectedDeadline, 'yyyy-MM-dd') } : item
+        )
+      );
+      toast({
+        title: 'Deadline Updated',
+        description: `Collection deadline for item ${itemForDeadline.id} set to ${format(selectedDeadline, 'PPP')}.`,
+      });
+    }
+    setDeadlineDialogOpen(false);
+    setItemForDeadline(null);
   };
   
   const fineInfo = itemForPayment ? calculateFine(itemForPayment) : null;
@@ -332,13 +361,13 @@ export default function AdminDashboardPage() {
                 <TabsTrigger value="collected">Collected</TabsTrigger>
               </TabsList>
               <TabsContent value="all">
-                 <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} />
+                 <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} onSetDeadline={handleOpenDeadlineDialog} />
               </TabsContent>
               <TabsContent value="stored">
-                <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} />
+                <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} onSetDeadline={handleOpenDeadlineDialog} />
               </TabsContent>
               <TabsContent value="collected">
-                <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} />
+                <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} onSetDeadline={handleOpenDeadlineDialog} />
               </TabsContent>
             </Tabs>
           </CardContent>
@@ -444,6 +473,29 @@ export default function AdminDashboardPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={isDeadlineDialogOpen} onOpenChange={setDeadlineDialogOpen}>
+        <DialogContent className="sm:max-w-xs">
+          <DialogHeader>
+            <DialogTitle>Set Collection Deadline</DialogTitle>
+            <DialogDescription>
+              Select a date for item <span className="font-mono">{itemForDeadline?.id}</span>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 flex justify-center">
+             <Calendar
+                mode="single"
+                selected={selectedDeadline}
+                onSelect={setSelectedDeadline}
+                initialFocus
+                />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeadlineDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveDeadline}>Save Deadline</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -452,9 +504,10 @@ type LuggageTableProps = {
   items: LuggageItem[];
   onCollect: (id: string) => void;
   onGenerateQr: (item: LuggageItem) => void;
+  onSetDeadline: (item: LuggageItem) => void;
 };
 
-function LuggageTable({ items, onCollect, onGenerateQr }: LuggageTableProps) {
+function LuggageTable({ items, onCollect, onGenerateQr, onSetDeadline }: LuggageTableProps) {
   if (items.length === 0) {
     return (
       <div className="text-center p-8 text-muted-foreground">
@@ -470,9 +523,9 @@ function LuggageTable({ items, onCollect, onGenerateQr }: LuggageTableProps) {
           <TableHead>ID</TableHead>
           <TableHead>Admission No.</TableHead>
           <TableHead>Description</TableHead>
-          <TableHead>Location</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Registered</TableHead>
+          <TableHead>Deadline</TableHead>
           <TableHead className="text-right">Actions</TableHead>
         </TableRow>
       </TableHeader>
@@ -482,13 +535,18 @@ function LuggageTable({ items, onCollect, onGenerateQr }: LuggageTableProps) {
             <TableCell className="font-mono">{item.id}</TableCell>
             <TableCell className="font-mono">{item.admissionNumber}</TableCell>
             <TableCell className="max-w-xs truncate">{item.description}</TableCell>
-            <TableCell>{item.storageLocation}</TableCell>
             <TableCell>
               <Badge variant={item.status === 'Stored' ? 'default' : 'secondary'}>
                 {item.status}
               </Badge>
             </TableCell>
             <TableCell>{new Date(item.registrationDate).toLocaleDateString()}</TableCell>
+            <TableCell>
+                {item.collectionDeadline !== 'Not Set' 
+                    ? new Date(item.collectionDeadline).toLocaleDateString()
+                    : <Badge variant="outline">Not Set</Badge>
+                }
+            </TableCell>
             <TableCell className="text-right">
               {item.status === 'Stored' && (
                 <div className="flex gap-2 justify-end">
@@ -498,7 +556,15 @@ function LuggageTable({ items, onCollect, onGenerateQr }: LuggageTableProps) {
                     onClick={() => onGenerateQr(item)}
                   >
                     <FileText className="mr-2 h-4 w-4" />
-                    Generate Tag
+                    Tag
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onSetDeadline(item)}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    Deadline
                   </Button>
                   <Button
                     variant="outline"
