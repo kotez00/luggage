@@ -141,12 +141,12 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-secondary/50 p-4">
       <Card className="w-full max-w-lg">
         <CardHeader className="text-center">
-            <Link href="/" className="inline-flex items-center gap-3 justify-center mb-4">
-                <Logo className="h-16 w-16 text-primary" />
-                <h1 className="text-2xl font-bold font-headline text-primary">
+            <div className="inline-flex items-center gap-3 justify-center mb-4">
+                <Logo className="h-10 w-10 text-primary" />
+                <h1 className="text-3xl font-bold font-headline text-primary">
                 Umma LuggageTrack
                 </h1>
-            </Link>
+            </div>
           <CardTitle className="font-headline text-3xl">Welcome Back</CardTitle>
           <CardDescription>
             Sign in to access your student or admin dashboard.
@@ -224,5 +224,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
-    
