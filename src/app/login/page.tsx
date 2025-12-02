@@ -127,7 +127,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 dark:from-blue-950 dark:via-purple-950 dark:to-pink-950 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-green-50 via-teal-50 to-cyan-50 dark:from-green-950 dark:via-teal-950 dark:to-cyan-950 p-4">
       <Card className="w-full max-w-lg bg-white/40 dark:bg-black/40 backdrop-blur-lg border-white/30 dark:border-black/30 shadow-2xl">
         <CardHeader className="text-center">
             <div className="flex flex-col items-center gap-2 justify-center mb-4">
