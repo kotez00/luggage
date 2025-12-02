@@ -48,6 +48,16 @@
         "status": { "type": "string", "enum": ["Available", "Occupied", "Maintenance"] }
       },
       "required": ["id", "name", "status"]
+    },
+     "AdminSession": {
+      "title": "Admin Session",
+      "description": "Records an administrator's login session.",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string", "description": "The UID of the admin user." },
+        "loginTime": { "type": "string", "format": "date-time", "description": "The timestamp of when the admin logged in." }
+      },
+      "required": ["adminId", "loginTime"]
     }
   },
   "auth": {
@@ -65,6 +75,10 @@
     "/storage_locations/{locationId}": {
       "schema": { "$ref": "#/entities/StorageLocation" },
       "description": "Stores all available storage locations."
+    },
+     "/admin_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AdminSession" },
+      "description": "Stores admin login session records for audit purposes."
     }
   }
 }

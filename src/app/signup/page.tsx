@@ -12,7 +12,7 @@ import {
   signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
-import { setDoc, doc } from 'firebase/firestore';
+import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -67,6 +67,8 @@ export default function SignUpPage() {
         values.password,
       );
       const user = userCredential.user;
+      
+      const userRole = values.email === 'admin@umma.ac.ke' ? 'admin' : 'student';
 
       await updateProfile(user, {
         displayName: `${values.firstName} ${values.lastName}`,
@@ -76,14 +78,27 @@ export default function SignUpPage() {
         uid: user.uid,
         email: user.email,
         displayName: `${values.firstName} ${values.lastName}`,
-        role: 'student', // Default role
+        role: userRole,
       });
+
+      if (userRole === 'admin') {
+         await setDoc(doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`), {
+          adminId: user.uid,
+          loginTime: serverTimestamp(),
+        });
+      }
 
       toast({
         title: 'Account Created',
         description: 'You have been successfully signed up.',
       });
-      router.push('/dashboard');
+      
+      if (userRole === 'admin') {
+        router.push('/admin/dashboard');
+      } else {
+        router.push('/dashboard');
+      }
+
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -94,24 +109,39 @@ export default function SignUpPage() {
       setIsSubmitting(false);
     }
   };
+  
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
+      const userRole = user.email === 'admin@umma.ac.ke' ? 'admin' : 'student';
 
       await setDoc(doc(db, 'users', user.uid), {
         uid: user.uid,
         email: user.email,
         displayName: user.displayName,
-        role: 'student',
+        role: userRole,
       });
+
+      if (userRole === 'admin') {
+         await setDoc(doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`), {
+          adminId: user.uid,
+          loginTime: serverTimestamp(),
+        });
+      }
 
       toast({
         title: 'Login Successful',
         description: 'Redirecting you to the dashboard.',
       });
-      router.push('/dashboard');
+
+      if (userRole === 'admin') {
+        router.push('/admin/dashboard');
+      } else {
+        router.push('/dashboard');
+      }
+
     } catch (error: any) {
       toast({
         variant: 'destructive',

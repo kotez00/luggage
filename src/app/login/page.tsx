@@ -12,6 +12,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
 } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,7 +34,7 @@ const formSchema = z.object({
 });
 
 export default function LoginPage() {
-  const { auth } = useFirebase();
+  const { auth, db } = useFirebase();
   const router = useRouter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,15 +47,33 @@ export default function LoginPage() {
     },
   });
 
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    setIsSubmitting(true);
-    try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
-      toast({
+  const handleSuccessfulLogin = async (user: any) => {
+    const userDoc = await getDoc(doc(db, 'users', user.uid));
+    let userRole = 'student'; // Default role
+    if (userDoc.exists()) {
+      userRole = userDoc.data()?.role || 'student';
+    }
+
+    if (userRole === 'admin') {
+      await setDoc(doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`), {
+        adminId: user.uid,
+        loginTime: serverTimestamp(),
+      });
+      router.push('/admin/dashboard');
+    } else {
+      router.push('/dashboard');
+    }
+     toast({
         title: 'Login Successful',
         description: 'Redirecting you to the dashboard.',
       });
-      router.push('/dashboard');
+  };
+
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    setIsSubmitting(true);
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+      await handleSuccessfulLogin(userCredential.user);
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -69,12 +88,8 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
-      toast({
-        title: 'Login Successful',
-        description: 'Redirecting you to the dashboard.',
-      });
-      router.push('/dashboard');
+      const result = await signInWithPopup(auth, provider);
+      await handleSuccessfulLogin(result.user);
     } catch (error: any) {
       toast({
         variant: 'destructive',

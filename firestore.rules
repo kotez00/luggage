@@ -23,5 +23,10 @@ service cloud.firestore {
     match /storage_locations/{locationId} {
       allow read, write: if isAdmin();
     }
+
+    match /admin_sessions/{sessionId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false; 
+    }
   }
 }
