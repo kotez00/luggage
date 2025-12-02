@@ -12,7 +12,7 @@ import {
   signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
-import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { setDoc, doc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -57,6 +57,40 @@ export default function SignUpPage() {
       confirmPassword: '',
     },
   });
+  
+  const handleSuccessfulLogin = async (user: any) => {
+    const userDocRef = doc(db, 'users', user.uid);
+    const userDoc = await getDoc(userDocRef);
+    let userRole = 'student'; // Default role
+
+    if (userDoc.exists()) {
+      userRole = userDoc.data()?.role || 'student';
+    } else {
+        // This is a new user, create their profile document
+        userRole = user.email === 'admin@umma.ac.ke' ? 'admin' : 'student';
+        await setDoc(userDocRef, {
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName,
+            role: userRole,
+        });
+    }
+
+    if (userRole === 'admin') {
+      await setDoc(doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`), {
+        adminId: user.uid,
+        loginTime: serverTimestamp(),
+      });
+      router.push('/admin/dashboard');
+    } else {
+      router.push('/dashboard');
+    }
+     toast({
+        title: 'Login Successful',
+        description: 'Redirecting you to the dashboard.',
+      });
+  };
+
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     setIsSubmitting(true);
@@ -100,11 +134,20 @@ export default function SignUpPage() {
       }
 
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Sign Up Failed',
-        description: error.code === 'auth/email-already-in-use' ? 'This email is already registered.' : error.message,
-      });
+       if (error.code === 'auth/email-already-in-use') {
+        toast({
+          title: 'Account Exists',
+          description: 'An account with this email already exists. Please sign in instead.',
+          variant: 'destructive',
+        });
+         router.push('/login');
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Sign Up Failed',
+          description: error.message,
+        });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -114,34 +157,7 @@ export default function SignUpPage() {
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-      const userRole = user.email === 'admin@umma.ac.ke' ? 'admin' : 'student';
-
-      await setDoc(doc(db, 'users', user.uid), {
-        uid: user.uid,
-        email: user.email,
-        displayName: user.displayName,
-        role: userRole,
-      }, { merge: true });
-
-      if (userRole === 'admin') {
-         await setDoc(doc(db, 'admin_sessions', `${user.uid}-${Date.now()}`), {
-          adminId: user.uid,
-          loginTime: serverTimestamp(),
-        });
-      }
-
-      toast({
-        title: 'Login Successful',
-        description: 'Redirecting you to the dashboard.',
-      });
-
-      if (userRole === 'admin') {
-        router.push('/admin/dashboard');
-      } else {
-        router.push('/dashboard');
-      }
-
+      await handleSuccessfulLogin(result.user);
     } catch (error: any) {
       toast({
         variant: 'destructive',
