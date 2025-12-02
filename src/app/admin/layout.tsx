@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, BarChart3, Coins, Warehouse, Settings, LifeBuoy } from 'lucide-react';
+import { LayoutDashboard, BarChart3, Coins, Warehouse, Settings, Users } from 'lucide-react';
 import { SidebarProvider, Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarContent, SidebarHeader, SidebarFooter } from '@/components/ui/sidebar';
 import { Logo } from '@/components/icons/logo';
 import { Header } from '@/components/layout/header';
@@ -13,6 +13,7 @@ const navItems = [
   { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
   { href: '/admin/payments', label: 'Payments', icon: Coins },
   { href: '/admin/storage', label: 'Storage', icon: Warehouse },
+  { href: '/admin/users', label: 'Users', icon: Users },
 ];
 
 const bottomNavItems = [
