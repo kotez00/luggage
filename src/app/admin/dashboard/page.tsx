@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Search, PackageCheck, QrCode, CreditCard, AlertCircle, Download, FileText } from 'lucide-react';
+import { Search, PackageCheck, QrCode, CreditCard, AlertCircle, Download, FileText, PieChart as PieChartIcon, BarChart3 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
@@ -21,10 +21,13 @@ import {
 } from '@/components/ui/dialog';
 import { Html5QrcodeScanner, type Html5QrcodeError, type Html5QrcodeResult } from 'html5-qrcode';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { differenceInDays, addDays, parseISO, isPast } from 'date-fns';
+import { differenceInDays, addDays, parseISO, isPast, format, subMonths, startOfMonth } from 'date-fns';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import QRCode from 'react-qr-code';
 import { downloadQrCodeAsPdf } from '@/lib/utils';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Pie, PieChart, Cell } from 'recharts';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
+
 
 const TOTAL_CAPACITY = 100;
 const QR_SCANNER_ID = "qr-scanner-region";
@@ -187,6 +190,39 @@ export default function AdminDashboardPage() {
       item.storageLocation.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
+  const statusData = [
+      { name: 'Stored', value: luggageList.filter(item => item.status === 'Stored').length, fill: 'hsl(var(--chart-1))' },
+      { name: 'Collected', value: luggageList.filter(item => item.status === 'Collected').length, fill: 'hsl(var(--chart-2))' },
+  ];
+
+  const monthlyData = Array.from({ length: 6 }).map((_, i) => {
+    const monthDate = subMonths(new Date(), i);
+    return {
+      month: format(monthDate, 'MMM'),
+      year: format(monthDate, 'yyyy'),
+      registrations: 0,
+    };
+  }).reverse();
+
+  luggageList.forEach(item => {
+    const regMonth = format(parseISO(item.registrationDate), 'MMM');
+    const regYear = format(parseISO(item.registrationDate), 'yyyy');
+    const monthEntry = monthlyData.find(d => d.month === regMonth && d.year === regYear);
+    if (monthEntry) {
+      monthEntry.registrations++;
+    }
+  });
+  
+  const statusChartConfig = {
+      value: { label: 'Items' },
+      Stored: { label: 'Stored', color: 'hsl(var(--chart-1))' },
+      Collected: { label: 'Collected', color: 'hsl(var(--chart-2))' },
+  };
+
+  const monthlyChartConfig = {
+      registrations: { label: 'Registrations', color: 'hsl(var(--chart-1))' },
+  };
+
   return (
     <>
       <div className="grid gap-8">
@@ -233,6 +269,51 @@ export default function AdminDashboardPage() {
                   <QrCode className="h-4 w-4" />
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <div className="grid md:grid-cols-2 gap-8">
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-headline text-2xl flex items-center gap-2"><PieChartIcon className="h-6 w-6"/> Luggage Status Breakdown</CardTitle>
+              <CardDescription>A real-time overview of all luggage items by their current status.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={statusChartConfig} className="min-h-[200px] w-full">
+                <ResponsiveContainer width="100%" height={250}>
+                  <PieChart>
+                    <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                    <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
+                        {statusData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.fill} />
+                        ))}
+                    </Pie>
+                     <ChartLegend content={<ChartLegendContent />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-headline text-2xl flex items-center gap-2"><BarChart3 className="h-6 w-6"/> Monthly Registrations</CardTitle>
+              <CardDescription>Number of new luggage items registered over the last 6 months.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={monthlyChartConfig} className="min-h-[200px] w-full">
+                 <ResponsiveContainer width="100%" height={250}>
+                    <BarChart data={monthlyData} margin={{ top: 20, right: 20, left: -10, bottom: 0 }}>
+                      <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
+                      <YAxis tickLine={false} axisLine={false} tickMargin={8} allowDecimals={false} />
+                       <ChartTooltip
+                          cursor={false}
+                          content={<ChartTooltipContent indicator="dot" />}
+                        />
+                      <Bar dataKey="registrations" radius={8} fill="var(--color-registrations)" />
+                    </BarChart>
+                  </ResponsiveContainer>
+              </ChartContainer>
             </CardContent>
           </Card>
         </div>
@@ -349,7 +430,7 @@ export default function AdminDashboardPage() {
               </div>
             )}
             <div className="text-center">
-              <p className="text-sm text-muted-foreground">Unique Luggage ID</p>
+              <p className="text-sm text-muted-foreground">Your Unique Luggage ID</p>
               <p className="text-2xl font-bold font-mono tracking-widest text-primary">{itemForQrCode?.id}</p>
             </div>
           </div>
