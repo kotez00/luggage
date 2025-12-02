@@ -1,9 +1,11 @@
+
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import type { LuggageItem } from "./data";
 import * as XLSX from 'xlsx';
+import { parseISO } from "date-fns";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -97,7 +99,7 @@ export async function downloadQrCodeAsPdf(svgElement: SVGSVGElement, item: Parti
   const description = `Desc: ${item.description ? (item.description.length > 35 ? item.description.substring(0, 32) + '...' : item.description) : 'N/A'}`;
   doc.text(description, 20, 290);
   
-  const registeredDate = item.registrationDate ? new Date(item.registrationDate).toLocaleDateString() : 'N/A';
+  const registeredDate = item.registrationDate ? parseISO(item.registrationDate as string).toLocaleDateString() : 'N/A';
   doc.text(`Registered: ${registeredDate}`, 20, 305);
   
   doc.line(20, 320, 220, 320);
@@ -148,8 +150,8 @@ export async function downloadReportAsPdf(items: LuggageItem[], title: string) {
       item.id,
       item.description,
       item.status,
-      new Date(item.registrationDate).toLocaleDateString(),
-      item.collectionDate ? new Date(item.collectionDate).toLocaleDateString() : 'N/A',
+      parseISO(item.registrationDate as string).toLocaleDateString(),
+      item.collectionDate ? parseISO(item.collectionDate as string).toLocaleDateString() : 'N/A',
       item.storageLocation,
     ]),
     theme: 'striped',
@@ -180,8 +182,8 @@ export function downloadReportAsCsv(items: LuggageItem[], title: string) {
         ID: item.id,
         Description: item.description,
         Status: item.status,
-        'Registration Date': new Date(item.registrationDate).toLocaleDateString(),
-        'Collection Date': item.collectionDate ? new Date(item.collectionDate).toLocaleDateString() : 'N/A',
+        'Registration Date': parseISO(item.registrationDate as string).toLocaleDateString(),
+        'Collection Date': item.collectionDate ? parseISO(item.collectionDate as string).toLocaleDateString() : 'N/A',
         'Storage Location': item.storageLocation,
         Weight: item.weight,
         Dimensions: `${item.dimensions.length}x${item.dimensions.width}x${item.dimensions.height} cm`

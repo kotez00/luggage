@@ -1,4 +1,5 @@
 import { subMonths, format, addDays } from 'date-fns';
+import type { DocumentData, Firestore, QueryDocumentSnapshot, Timestamp, collection, writeBatch } from 'firebase/firestore';
 
 export type LuggageItem = {
   id: string;
@@ -13,16 +14,33 @@ export type LuggageItem = {
   };
   storageLocation: string;
   status: 'Stored' | 'Collected';
-  registrationDate: string; // YYYY-MM-DD
-  collectionDeadline: string; // YYYY-MM-DD
-  collectionDate: string | null; // YYYY-MM-DD
+  registrationDate: string | Timestamp; // YYYY-MM-DD
+  collectionDeadline: string | Timestamp; // YYYY-MM-DD
+  collectionDate: string | Timestamp | null; // YYYY-MM-DD
 };
+
+export const fromFirestore = <T>(snapshot: QueryDocumentSnapshot<DocumentData>): T => {
+    const data = snapshot.data();
+    const result: { [key: string]: any } = {
+        id: snapshot.id,
+    };
+
+    for (const key in data) {
+        if (data[key] instanceof Timestamp) {
+            result[key] = data[key].toDate().toISOString();
+        } else {
+            result[key] = data[key];
+        }
+    }
+
+    return result as T;
+};
+
 
 const now = new Date();
 
-export const mockLuggageItems: LuggageItem[] = [
+export const mockLuggageItems: Omit<LuggageItem, 'id'>[] = [
   {
-    id: 'UMMA-A5B2C',
     ownerId: 'student1',
     admissionNumber: 'C026-01-0857/2021',
     description: 'Large blue suitcase with a red ribbon.',
@@ -35,7 +53,6 @@ export const mockLuggageItems: LuggageItem[] = [
     collectionDate: null,
   },
   {
-    id: 'UMMA-D8E9F',
     ownerId: 'student1',
     admissionNumber: 'C026-01-0857/2021',
     description: 'Black backpack, contains electronics.',
@@ -48,7 +65,6 @@ export const mockLuggageItems: LuggageItem[] = [
     collectionDate: null,
   },
   {
-    id: 'UMMA-G1H2I',
     ownerId: 'student2',
     admissionNumber: 'C026-01-0123/2020',
     description: 'Cardboard box, fragile items.',
@@ -61,7 +77,6 @@ export const mockLuggageItems: LuggageItem[] = [
     collectionDate: format(subMonths(now, 1), 'yyyy-MM-dd'),
   },
   {
-    id: 'UMMA-J3K4L',
     ownerId: 'student3',
     admissionNumber: 'C026-01-0456/2022',
     description: 'Red duffel bag.',
@@ -74,7 +89,6 @@ export const mockLuggageItems: LuggageItem[] = [
     collectionDate: null,
   },
   {
-    id: 'UMMA-M5N6O',
     ownerId: 'student4',
     admissionNumber: 'C026-01-0789/2021',
     description: 'Small silver hard-shell carry-on.',

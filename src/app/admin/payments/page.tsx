@@ -1,9 +1,9 @@
+
 'use client';
 
 import { useState } from 'react';
-import { mockLuggageItems } from '@/lib/data';
 import type { LuggageItem } from '@/lib/data';
-import { differenceInDays, addDays, parseISO, isPast, formatDistanceToNow } from 'date-fns';
+import { differenceInDays, addDays, parseISO, isPast } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -21,14 +21,17 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { useCollection, useFirebase } from '@/firebase';
+import { collectionGroup, query, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 
 const LATE_FEE_GRACE_PERIOD_DAYS = 14;
 const DAILY_LATE_FEE = 10; // KES
 
 const calculateFine = (item: LuggageItem): { isOverdue: boolean, fine: number, daysOverdue: number } => {
-    if (item.status !== 'Stored') return { isOverdue: false, fine: 0, daysOverdue: 0 };
+    if (item.status !== 'Stored' || item.collectionDeadline === 'Not Set') return { isOverdue: false, fine: 0, daysOverdue: 0 };
     
-    const deadline = parseISO(item.collectionDeadline);
+    const deadline = parseISO(item.collectionDeadline as string);
     const fineStartDate = addDays(deadline, LATE_FEE_GRACE_PERIOD_DAYS);
 
     if (isPast(fineStartDate)) {
@@ -41,23 +44,33 @@ const calculateFine = (item: LuggageItem): { isOverdue: boolean, fine: number, d
 };
 
 export default function AdminPaymentsPage() {
-  const [luggageList, setLuggageList] = useState<LuggageItem[]>(mockLuggageItems);
+  const { db } = useFirebase();
+  const luggageQuery = useMemoFirebase(() => query(collectionGroup(db, 'luggage')), [db]);
+  const { data: luggageList } = useCollection<LuggageItem>(luggageQuery);
   const { toast } = useToast();
 
-  const overdueItems = luggageList
+  const overdueItems = (luggageList || [])
     .map(item => ({ item, fineInfo: calculateFine(item) }))
     .filter(({ fineInfo }) => fineInfo.isOverdue);
 
-  const handlePayment = (id: string) => {
-    setLuggageList(prevList =>
-      prevList.map(item =>
-        item.id === id ? { ...item, status: 'Collected', collectionDate: new Date().toISOString().split('T')[0] } : item
-      )
-    );
-    toast({
-      title: 'Payment Cleared',
-      description: `Fine for item ${id} has been cleared and it's marked as collected.`,
-    });
+  const handlePayment = async (item: LuggageItem) => {
+    try {
+        const itemRef = doc(db, `users/${item.ownerId}/luggage`, item.id);
+        await updateDoc(itemRef, {
+            status: 'Collected',
+            collectionDate: serverTimestamp(),
+        });
+        toast({
+        title: 'Payment Cleared',
+        description: `Fine for item ${item.id} has been cleared and it's marked as collected.`,
+        });
+    } catch (e) {
+         toast({
+            variant: 'destructive',
+            title: 'Update Failed',
+            description: 'Could not update luggage status.',
+        });
+    }
   };
 
   return (
@@ -96,7 +109,7 @@ export default function AdminPaymentsPage() {
                       </Badge>
                   </TableCell>
                   <TableCell className="font-semibold">KES {fineInfo.fine.toFixed(2)}</TableCell>
-                  <TableCell>{new Date(item.collectionDeadline).toLocaleDateString()}</TableCell>
+                  <TableCell>{item.collectionDeadline !== 'Not Set' ? parseISO(item.collectionDeadline as string).toLocaleDateString() : 'Not Set'}</TableCell>
                   <TableCell className="text-right">
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
@@ -115,7 +128,7 @@ export default function AdminPaymentsPage() {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => handlePayment(item.id)}>
+                          <AlertDialogAction onClick={() => handlePayment(item)}>
                             <PackageCheck className="mr-2 h-4 w-4" />
                             Proceed
                           </AlertDialogAction>

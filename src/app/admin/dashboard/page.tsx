@@ -1,7 +1,7 @@
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { mockLuggageItems } from '@/lib/data';
 import type { LuggageItem } from '@/lib/data';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -21,14 +21,17 @@ import {
 } from '@/components/ui/dialog';
 import { Html5QrcodeScanner, type Html5QrcodeError, type Html5QrcodeResult } from 'html5-qrcode';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { differenceInDays, addDays, parseISO, isPast, format, subMonths, startOfMonth } from 'date-fns';
+import { differenceInDays, addDays, parseISO, isPast, format, subMonths } from 'date-fns';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import QRCode from 'react-qr-code';
 import { downloadQrCodeAsPdf } from '@/lib/utils';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Pie, PieChart, Cell } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 import { Calendar } from '@/components/ui/calendar';
-
+import { useCollection, useFirebase } from '@/firebase';
+import { collectionGroup, query, doc, updateDoc, serverTimestamp, getDocs, where } from 'firebase/firestore';
+import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const TOTAL_CAPACITY = 100;
 const QR_SCANNER_ID = "qr-scanner-region";
@@ -36,7 +39,10 @@ const LATE_FEE_GRACE_PERIOD_DAYS = 14;
 const DAILY_LATE_FEE = 10; // KES
 
 export default function AdminDashboardPage() {
-  const [luggageList, setLuggageList] = useState<LuggageItem[]>(mockLuggageItems);
+  const { db, loading: userLoading } = useFirebase();
+  const luggageQuery = useMemoFirebase(() => query(collectionGroup(db, 'luggage')), [db]);
+  const { data: luggageList, loading: luggageLoading } = useCollection<LuggageItem>(luggageQuery);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState('all');
   const [isScannerOpen, setScannerOpen] = useState(false);
@@ -52,7 +58,7 @@ export default function AdminDashboardPage() {
   const qrCodeRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
-  const storedItemsCount = luggageList.filter(item => item.status === 'Stored').length;
+  const storedItemsCount = luggageList ? luggageList.filter(item => item.status === 'Stored').length : 0;
   const capacityPercentage = (storedItemsCount / TOTAL_CAPACITY) * 100;
 
   useEffect(() => {
@@ -113,7 +119,7 @@ export default function AdminDashboardPage() {
     if (item.collectionDeadline === 'Not Set') {
         return { isOverdue: false, fine: 0 };
     }
-    const deadline = parseISO(item.collectionDeadline);
+    const deadline = parseISO(item.collectionDeadline as string);
     const fineStartDate = addDays(deadline, LATE_FEE_GRACE_PERIOD_DAYS);
 
     if (isPast(fineStartDate)) {
@@ -125,7 +131,9 @@ export default function AdminDashboardPage() {
     return { isOverdue: false, fine: 0 };
   };
 
-  const handleScan = (id: string) => {
+  const handleScan = async (id: string) => {
+    if (!luggageList) return;
+
     const item = luggageList.find(item => item.id === id && item.status === 'Stored');
 
     if (!item) {
@@ -143,25 +151,41 @@ export default function AdminDashboardPage() {
       setItemForPayment(item);
       setPaymentDialogOpen(true);
     } else {
-      markAsCollected(id);
+      await markAsCollected(item);
     }
   };
+  
+  const findItemAndMarkAsCollected = async (id: string) => {
+     if (!luggageList) return;
+     const item = luggageList.find(item => item.id === id);
+     if (item) {
+       await markAsCollected(item);
+     }
+  }
 
-  const markAsCollected = (id: string) => {
-     setLuggageList(prevList =>
-      prevList.map(item =>
-        item.id === id ? { ...item, status: 'Collected', collectionDate: new Date().toISOString().split('T')[0] } : item
-      )
-    );
-    toast({
-      title: 'Luggage Collected',
-      description: `Item ${id} has been marked as collected.`,
-    });
+  const markAsCollected = async (item: LuggageItem) => {
+    try {
+      const itemRef = doc(db, `users/${item.ownerId}/luggage`, item.id);
+      await updateDoc(itemRef, {
+        status: 'Collected',
+        collectionDate: serverTimestamp(),
+      });
+      toast({
+        title: 'Luggage Collected',
+        description: `Item ${item.id} has been marked as collected.`,
+      });
+    } catch(e) {
+       toast({
+        variant: 'destructive',
+        title: 'Update Failed',
+        description: 'Could not update luggage status.',
+      });
+    }
   };
   
-  const handlePaymentConfirmation = () => {
+  const handlePaymentConfirmation = async () => {
     if (itemForPayment) {
-      markAsCollected(itemForPayment.id);
+      await markAsCollected(itemForPayment);
     }
     setPaymentDialogOpen(false);
     setItemForPayment(null);
@@ -183,21 +207,28 @@ export default function AdminDashboardPage() {
 
   const handleOpenDeadlineDialog = (item: LuggageItem) => {
     setItemForDeadline(item);
-    setSelectedDeadline(item.collectionDeadline !== 'Not Set' ? parseISO(item.collectionDeadline) : new Date());
+    setSelectedDeadline(item.collectionDeadline !== 'Not Set' ? parseISO(item.collectionDeadline as string) : new Date());
     setDeadlineDialogOpen(true);
   };
 
-  const handleSaveDeadline = () => {
+  const handleSaveDeadline = async () => {
     if (itemForDeadline && selectedDeadline) {
-      setLuggageList(prevList =>
-        prevList.map(item =>
-          item.id === itemForDeadline.id ? { ...item, collectionDeadline: format(selectedDeadline, 'yyyy-MM-dd') } : item
-        )
-      );
-      toast({
-        title: 'Deadline Updated',
-        description: `Collection deadline for item ${itemForDeadline.id} set to ${format(selectedDeadline, 'PPP')}.`,
-      });
+      try {
+        const itemRef = doc(db, `users/${itemForDeadline.ownerId}/luggage`, itemForDeadline.id);
+        await updateDoc(itemRef, {
+            collectionDeadline: selectedDeadline,
+        });
+        toast({
+            title: 'Deadline Updated',
+            description: `Collection deadline for item ${itemForDeadline.id} set to ${format(selectedDeadline, 'PPP')}.`,
+        });
+      } catch (e) {
+         toast({
+            variant: 'destructive',
+            title: 'Update Failed',
+            description: 'Could not set the deadline. Please try again.',
+        });
+      }
     }
     setDeadlineDialogOpen(false);
     setItemForDeadline(null);
@@ -206,7 +237,7 @@ export default function AdminDashboardPage() {
   const fineInfo = itemForPayment ? calculateFine(itemForPayment) : null;
 
 
-  const filteredLuggage = luggageList
+  const filteredLuggage = (luggageList || [])
     .filter(item => {
       if (activeTab === 'all') return true;
       if (activeTab === 'stored') return item.status === 'Stored';
@@ -221,8 +252,8 @@ export default function AdminDashboardPage() {
     );
 
   const statusData = [
-      { name: 'Stored', value: luggageList.filter(item => item.status === 'Stored').length, fill: 'hsl(var(--chart-1))' },
-      { name: 'Collected', value: luggageList.filter(item => item.status === 'Collected').length, fill: 'hsl(var(--chart-2))' },
+      { name: 'Stored', value: storedItemsCount, fill: 'hsl(var(--chart-1))' },
+      { name: 'Collected', value: luggageList ? luggageList.length - storedItemsCount: 0, fill: 'hsl(var(--chart-2))' },
   ];
 
   const monthlyData = Array.from({ length: 6 }).map((_, i) => {
@@ -234,14 +265,17 @@ export default function AdminDashboardPage() {
     };
   }).reverse();
 
-  luggageList.forEach(item => {
-    const regMonth = format(parseISO(item.registrationDate), 'MMM');
-    const regYear = format(parseISO(item.registrationDate), 'yyyy');
-    const monthEntry = monthlyData.find(d => d.month === regMonth && d.year === regYear);
-    if (monthEntry) {
-      monthEntry.registrations++;
-    }
-  });
+  if (luggageList) {
+    luggageList.forEach(item => {
+        const regDate = parseISO(item.registrationDate as string);
+        const regMonth = format(regDate, 'MMM');
+        const regYear = format(regDate, 'yyyy');
+        const monthEntry = monthlyData.find(d => d.month === regMonth && d.year === regYear);
+        if (monthEntry) {
+        monthEntry.registrations++;
+        }
+    });
+  }
   
   const statusChartConfig = {
       value: { label: 'Items' },
@@ -252,6 +286,20 @@ export default function AdminDashboardPage() {
   const monthlyChartConfig = {
       registrations: { label: 'Registrations', color: 'hsl(var(--chart-1))' },
   };
+  
+  if (userLoading || luggageLoading) {
+      return <div className="grid gap-8">
+         <div className="grid md:grid-cols-2 gap-8">
+            <Card><CardHeader><Skeleton className="h-8 w-48" /><Skeleton className="h-4 w-64 mt-2" /></CardHeader><CardContent><Skeleton className="h-12 w-full" /></CardContent></Card>
+            <Card><CardHeader><Skeleton className="h-8 w-48" /><Skeleton className="h-4 w-64 mt-2" /></CardHeader><CardContent><Skeleton className="h-12 w-full" /></CardContent></Card>
+         </div>
+         <div className="grid md:grid-cols-2 gap-8">
+            <Card><CardHeader><Skeleton className="h-8 w-48" /><Skeleton className="h-4 w-64 mt-2" /></CardHeader><CardContent><Skeleton className="h-64 w-full" /></CardContent></Card>
+            <Card><CardHeader><Skeleton className="h-8 w-48" /><Skeleton className="h-4 w-64 mt-2" /></CardHeader><CardContent><Skeleton className="h-64 w-full" /></CardContent></Card>
+         </div>
+         <Card><CardHeader><Skeleton className="h-8 w-48" /><Skeleton className="h-4 w-64 mt-2" /></CardHeader><CardContent><Skeleton className="h-48 w-full" /></CardContent></Card>
+      </div>
+  }
 
   return (
     <>
@@ -361,13 +409,13 @@ export default function AdminDashboardPage() {
                 <TabsTrigger value="collected">Collected</TabsTrigger>
               </TabsList>
               <TabsContent value="all">
-                 <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} onSetDeadline={handleOpenDeadlineDialog} />
+                 <LuggageTable items={filteredLuggage} onCollect={findItemAndMarkAsCollected} onGenerateQr={handleGenerateQr} onSetDeadline={handleOpenDeadlineDialog} />
               </TabsContent>
               <TabsContent value="stored">
-                <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} onSetDeadline={handleOpenDeadlineDialog} />
+                <LuggageTable items={filteredLuggage} onCollect={findItemAndMarkAsCollected} onGenerateQr={handleGenerateQr} onSetDeadline={handleOpenDeadlineDialog} />
               </TabsContent>
               <TabsContent value="collected">
-                <LuggageTable items={filteredLuggage} onCollect={handleScan} onGenerateQr={handleGenerateQr} onSetDeadline={handleOpenDeadlineDialog} />
+                <LuggageTable items={filteredLuggage} onCollect={findItemAndMarkAsCollected} onGenerateQr={handleGenerateQr} onSetDeadline={handleOpenDeadlineDialog} />
               </TabsContent>
             </Tabs>
           </CardContent>
@@ -422,15 +470,15 @@ export default function AdminDashboardPage() {
               <span className="text-lg font-bold text-destructive">KES {fineInfo?.fine.toFixed(2)}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-               <Button onClick={handlePaymentConfirmation}>
+               <Button onClick={() => handlePaymentConfirmation()}>
                 <CreditCard className="mr-2 h-4 w-4" />
                 Pay with M-Pesa
               </Button>
-               <Button onClick={handlePaymentConfirmation}>
+               <Button onClick={() => handlePaymentConfirmation()}>
                 <CreditCard className="mr-2 h-4 w-4" />
                 Pay with Airtel Money
               </Button>
-               <Button onClick={handlePaymentConfirmation}>
+               <Button onClick={() => handlePaymentConfirmation()}>
                 <CreditCard className="mr-2 h-4 w-4" />
                 Pay with Pesalink
               </Button>
@@ -540,10 +588,10 @@ function LuggageTable({ items, onCollect, onGenerateQr, onSetDeadline }: Luggage
                 {item.status}
               </Badge>
             </TableCell>
-            <TableCell>{new Date(item.registrationDate).toLocaleDateString()}</TableCell>
+            <TableCell>{format(parseISO(item.registrationDate as string), "PPP")}</TableCell>
             <TableCell>
                 {item.collectionDeadline !== 'Not Set' 
-                    ? new Date(item.collectionDeadline).toLocaleDateString()
+                    ? format(parseISO(item.collectionDeadline as string), "PPP")
                     : <Badge variant="outline">Not Set</Badge>
                 }
             </TableCell>

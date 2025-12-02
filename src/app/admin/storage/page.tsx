@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Edit, Trash2, Tag, X } from 'lucide-react';
+import { PlusCircle, Edit, Trash2, Tag } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -26,7 +27,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
-import mockLocations from '@/lib/storage-locations.json';
+import { useCollection, useFirebase } from '@/firebase';
+import { collection, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
+import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 
 type StorageLocation = {
   id: string;
@@ -35,7 +38,10 @@ type StorageLocation = {
 };
 
 export default function AdminStoragePage() {
-  const [locations, setLocations] = useState<StorageLocation[]>(mockLocations.storageLocations);
+  const { db } = useFirebase();
+  const locationsQuery = useMemoFirebase(() => collection(db, 'storage_locations'), [db]);
+  const { data: locations, loading } = useCollection<StorageLocation>(locationsQuery);
+  
   const [isFormOpen, setFormOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<StorageLocation | null>(null);
   const [newLocationName, setNewLocationName] = useState('');
@@ -53,7 +59,7 @@ export default function AdminStoragePage() {
     setFormOpen(false);
   };
 
-  const handleSaveLocation = () => {
+  const handleSaveLocation = async () => {
     if (!newLocationName.trim()) {
       toast({ variant: 'destructive', title: 'Error', description: 'Location name cannot be empty.' });
       return;
@@ -61,24 +67,22 @@ export default function AdminStoragePage() {
 
     if (editingLocation) {
       // Edit existing location
-      setLocations(locations.map(loc => loc.id === editingLocation.id ? { ...loc, name: newLocationName } : loc));
+      const locRef = doc(db, 'storage_locations', editingLocation.id);
+      await updateDoc(locRef, { name: newLocationName });
       toast({ title: 'Success', description: 'Location updated successfully.' });
     } else {
       // Add new location
-      const newLocation: StorageLocation = {
-        id: `loc-${Date.now()}`,
+      await addDoc(collection(db, 'storage_locations'), {
         name: newLocationName,
         status: 'Available',
-      };
-      setLocations([...locations, newLocation]);
+      });
       toast({ title: 'Success', description: 'New location added.' });
     }
     handleCloseForm();
   };
 
-  const handleDeleteLocation = (id: string) => {
-    const locationToDelete = locations.find(loc => loc.id === id);
-    if (locationToDelete?.status === 'Occupied') {
+  const handleDeleteLocation = async (location: StorageLocation) => {
+    if (location.status === 'Occupied') {
         toast({
             variant: 'destructive',
             title: 'Action Forbidden',
@@ -87,8 +91,8 @@ export default function AdminStoragePage() {
         return;
     }
     
-    setLocations(locations.filter(loc => loc.id !== id));
-    toast({ title: 'Location Deleted', description: `Location ${locationToDelete?.name} has been removed.` });
+    await deleteDoc(doc(db, 'storage_locations', location.id));
+    toast({ title: 'Location Deleted', description: `Location ${location.name} has been removed.` });
   };
   
   const statusColors = {
@@ -112,7 +116,9 @@ export default function AdminStoragePage() {
             </Button>
           </CardHeader>
           <CardContent>
-            {locations.length === 0 ? (
+            {loading ? (
+                <div className="text-center p-8 text-muted-foreground">Loading locations...</div>
+            ) : !locations || locations.length === 0 ? (
                  <div className="text-center p-8 text-muted-foreground border-2 border-dashed rounded-lg">
                     <p>No storage locations have been defined.</p>
                     <p className="text-sm">Click "Add New Location" to get started.</p>
@@ -145,7 +151,7 @@ export default function AdminStoragePage() {
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleDeleteLocation(location.id)}>
+                                <AlertDialogAction onClick={() => handleDeleteLocation(location)}>
                                     Delete
                                 </AlertDialogAction>
                                 </AlertDialogFooter>

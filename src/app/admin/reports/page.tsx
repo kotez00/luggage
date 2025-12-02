@@ -1,7 +1,7 @@
+
 'use client';
 
 import { useState } from 'react';
-import { mockLuggageItems } from '@/lib/data';
 import type { LuggageItem } from '@/lib/data';
 import { differenceInMonths, parseISO } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -17,22 +17,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { downloadReportAsPdf, downloadReportAsCsv } from '@/lib/utils';
+import { useCollection, useFirebase } from '@/firebase';
+import { collectionGroup, query } from 'firebase/firestore';
+import { useMemoFirebase } from '@/hooks/use-memo-firebase';
 
 const now = new Date();
 const OVERDUE_MONTHS = 6;
 
-const luggageWithOverdue = mockLuggageItems.map(item => {
-  const isOverdue = differenceInMonths(now, parseISO(item.registrationDate)) > OVERDUE_MONTHS;
-  const fineApplicable = isOverdue && item.status === 'Stored';
-  return { ...item, isOverdue, fineApplicable };
-});
-
 type EnrichedLuggageItem = LuggageItem & { isOverdue: boolean; fineApplicable: boolean };
-
-const allItems = luggageWithOverdue;
-const unclaimedItems = luggageWithOverdue.filter(item => item.status === 'Stored');
-const overdueItems = luggageWithOverdue.filter(item => item.isOverdue && item.status === 'Stored');
-const collectedItems = luggageWithOverdue.filter(item => item.status === 'Collected');
 
 type ReportTableProps = {
   items: EnrichedLuggageItem[];
@@ -62,8 +54,8 @@ function ReportTable({ items }: ReportTableProps) {
             <TableCell>
               <Badge variant={item.status === 'Stored' ? 'default' : 'secondary'}>{item.status}</Badge>
             </TableCell>
-            <TableCell>{new Date(item.registrationDate).toLocaleDateString()}</TableCell>
-            <TableCell>{item.collectionDate ? new Date(item.collectionDate).toLocaleDateString() : 'N/A'}</TableCell>
+            <TableCell>{parseISO(item.registrationDate as string).toLocaleDateString()}</TableCell>
+            <TableCell>{item.collectionDate ? parseISO(item.collectionDate as string).toLocaleDateString() : 'N/A'}</TableCell>
             <TableCell className="text-center">
               <div className="flex items-center justify-center gap-2">
                 {item.fineApplicable && (
@@ -89,6 +81,20 @@ function ReportTable({ items }: ReportTableProps) {
 
 export default function AdminReportsPage() {
   const [activeTab, setActiveTab] = useState('all');
+  const { db } = useFirebase();
+  const luggageQuery = useMemoFirebase(() => query(collectionGroup(db, 'luggage')), [db]);
+  const { data: luggageList, loading } = useCollection<LuggageItem>(luggageQuery);
+
+  const luggageWithOverdue = (luggageList || []).map(item => {
+    const isOverdue = differenceInMonths(now, parseISO(item.registrationDate as string)) > OVERDUE_MONTHS;
+    const fineApplicable = isOverdue && item.status === 'Stored';
+    return { ...item, isOverdue, fineApplicable };
+  });
+
+  const allItems = luggageWithOverdue;
+  const unclaimedItems = luggageWithOverdue.filter(item => item.status === 'Stored');
+  const overdueItems = luggageWithOverdue.filter(item => item.isOverdue && item.status === 'Stored');
+  const collectedItems = luggageWithOverdue.filter(item => item.status === 'Collected');
 
   const reportData: { [key: string]: { title: string, items: EnrichedLuggageItem[] } } = {
     all: { title: 'All Items', items: allItems },

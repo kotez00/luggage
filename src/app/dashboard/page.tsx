@@ -1,25 +1,27 @@
+
 'use client'
 
 import { useRef, useMemo } from 'react';
-import { mockLuggageItems } from '@/lib/data';
-import type { LuggageItem } from '@/lib/data';
+import { LuggageItem } from '@/lib/data';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Weight, Ruler, Download, CalendarDays, AlertTriangle } from 'lucide-react';
+import { Weight, Ruler, Download, CalendarDays, AlertTriangle, PackageSearch } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { downloadQrCodeAsPdf } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { differenceInDays, addDays, parseISO, isPast, format } from 'date-fns';
-
-const studentLuggage = mockLuggageItems.filter(item => item.ownerId === 'student1');
+import { useCollection, useFirebase } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
+import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const LATE_FEE_GRACE_PERIOD_DAYS = 14;
 const DAILY_LATE_FEE = 10; // KES
 
 const calculateFine = (item: LuggageItem): { isOverdue: boolean, fine: number, daysOverdue: number } => {
-    if (item.status !== 'Stored') return { isOverdue: false, fine: 0, daysOverdue: 0 };
+    if (item.status !== 'Stored' || item.collectionDeadline === 'Not Set') return { isOverdue: false, fine: 0, daysOverdue: 0 };
     
-    const deadline = parseISO(item.collectionDeadline);
+    const deadline = parseISO(item.collectionDeadline as string);
     const fineStartDate = addDays(deadline, LATE_FEE_GRACE_PERIOD_DAYS);
 
     if (isPast(fineStartDate)) {
@@ -33,6 +35,14 @@ const calculateFine = (item: LuggageItem): { isOverdue: boolean, fine: number, d
 
 export default function StudentDashboardPage() {
   const qrCodeRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const { user, db, loading: userLoading } = useFirebase();
+
+  const studentLuggageQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(db, `users/${user.uid}/luggage`));
+  }, [user, db]);
+
+  const { data: studentLuggage, loading: luggageLoading } = useCollection<LuggageItem>(studentLuggageQuery);
 
   const handleDownload = (item: LuggageItem, index: number) => {
     const qrCodeElement = qrCodeRefs.current[index];
@@ -45,11 +55,38 @@ export default function StudentDashboardPage() {
   };
 
   const luggageWithFines = useMemo(() => {
+    if (!studentLuggage) return [];
     return studentLuggage.map(item => ({
       ...item,
       fineInfo: calculateFine(item),
     }));
-  }, []);
+  }, [studentLuggage]);
+
+  const isLoading = userLoading || luggageLoading;
+  
+  if (isLoading) {
+      return (
+          <div className="grid gap-6">
+             <div className="space-y-1">
+                <Skeleton className="h-9 w-64" />
+                <Skeleton className="h-5 w-80" />
+            </div>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {[...Array(3)].map((_, i) => (
+                    <Card key={i} className="flex flex-col">
+                        <CardHeader><Skeleton className="h-6 w-32" /><Skeleton className="h-4 w-48 mt-1" /></CardHeader>
+                        <CardContent className="flex-1 space-y-4">
+                            <Skeleton className="h-32 w-full" />
+                             <Skeleton className="h-8 w-full" />
+                             <Skeleton className="h-8 w-full" />
+                        </CardContent>
+                         <CardFooter><Skeleton className="h-10 w-full" /></CardFooter>
+                    </Card>
+                ))}
+            </div>
+          </div>
+      )
+  }
 
   return (
     <div className="grid gap-6">
@@ -60,8 +97,10 @@ export default function StudentDashboardPage() {
 
       {luggageWithFines.length === 0 ? (
         <Card>
-          <CardContent className="p-6 text-center">
-            <p className="text-muted-foreground">You have not registered any luggage yet.</p>
+          <CardContent className="p-6 text-center flex flex-col items-center justify-center min-h-[300px]">
+            <PackageSearch className="h-16 w-16 text-muted-foreground mb-4" />
+            <h3 className="text-xl font-semibold">No Luggage Found</h3>
+            <p className="text-muted-foreground mt-1">You have not registered any luggage yet.</p>
           </CardContent>
         </Card>
       ) : (
@@ -111,11 +150,11 @@ export default function StudentDashboardPage() {
                  <div className="space-y-2 text-sm">
                     <p className="flex items-center gap-2 text-muted-foreground">
                         <CalendarDays className="h-5 w-5" />
-                        <span>Registered on: {format(parseISO(item.registrationDate), "PPP")}</span>
+                        <span>Registered on: {format(parseISO(item.registrationDate as string), "PPP")}</span>
                     </p>
                     <p className="flex items-center gap-2 text-muted-foreground">
                         <CalendarDays className="h-5 w-5" />
-                        <span>Collection Deadline: <span className="font-semibold text-foreground">{format(parseISO(item.collectionDeadline), "PPP")}</span></span>
+                        <span>Collection Deadline: <span className="font-semibold text-foreground">{item.collectionDeadline !== 'Not Set' ? format(parseISO(item.collectionDeadline as string), "PPP") : 'Not Set'}</span></span>
                     </p>
                     <p className="text-sm text-muted-foreground">Location: {item.storageLocation}</p>
                  </div>

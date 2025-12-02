@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useRef } from 'react';
@@ -30,10 +31,9 @@ import { useToast } from '@/hooks/use-toast';
 import { CheckCircle, Download, Calendar as CalendarIcon } from 'lucide-react';
 import { downloadQrCodeAsPdf } from '@/lib/utils';
 import type { LuggageItem } from '@/lib/data';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
-import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { useFirebase } from '@/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+
 
 const formSchema = z.object({
   admissionNumber: z.string().min(1, 'Admission number is required.'),
@@ -50,6 +50,7 @@ export default function RegisterLuggagePage() {
   const [generatedItem, setGeneratedItem] = useState<Partial<LuggageItem> | null>(null);
   const qrCodeRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  const { user, db } = useFirebase();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -73,23 +74,60 @@ export default function RegisterLuggagePage() {
     }
   };
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Not Authenticated',
+        description: 'You must be logged in to register luggage.',
+      });
+      return;
+    }
+
     const newId = `UMMA-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-    const newItem: Partial<LuggageItem> = {
-      id: newId,
+    const newItemData = {
+      ownerId: user.uid,
       admissionNumber: values.admissionNumber,
       description: values.description,
-      registrationDate: new Date().toISOString().split('T')[0],
-      collectionDeadline: 'Not Set', // To be set by admin
+      weight: values.weight,
+      dimensions: {
+        length: values.length,
+        width: values.width,
+        height: values.height,
+      },
+      storageLocation: values.storageLocation,
+      status: 'Stored' as const,
+      registrationDate: serverTimestamp(),
+      collectionDeadline: 'Not Set',
+      collectionDate: null,
     };
-    setGeneratedItem(newItem);
-    setDialogOpen(true);
-    form.reset();
-    toast({
-      title: 'Success!',
-      description: 'Your luggage has been registered.',
-      variant: 'default',
-    });
+    
+    try {
+        const luggageCollectionRef = collection(db, `users/${user.uid}/luggage`);
+        const docRef = await addDoc(luggageCollectionRef, newItemData);
+
+        const finalItem: Partial<LuggageItem> = {
+            id: docRef.id,
+            ...newItemData,
+            registrationDate: new Date().toISOString()
+        };
+
+        setGeneratedItem(finalItem);
+        setDialogOpen(true);
+        form.reset();
+        toast({
+            title: 'Success!',
+            description: 'Your luggage has been registered.',
+            variant: 'default',
+        });
+    } catch (error) {
+        console.error("Error adding document: ", error);
+        toast({
+            variant: 'destructive',
+            title: 'Registration Failed',
+            description: 'Could not save luggage details. Please try again.',
+        });
+    }
   }
 
   return (
@@ -206,7 +244,9 @@ export default function RegisterLuggagePage() {
                 </div>
               </div>
 
-              <Button type="submit" size="lg">Register Item</Button>
+              <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? 'Registering...' : 'Register Item'}
+              </Button>
             </form>
           </Form>
         </CardContent>
