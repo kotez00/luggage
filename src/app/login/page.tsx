@@ -141,8 +141,8 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-secondary/50 p-4">
       <Card className="w-full max-w-lg">
         <CardHeader className="text-center">
-            <div className="inline-flex items-center gap-3 justify-center mb-4">
-                <Logo className="h-10 w-10 text-primary" />
+            <div className="flex flex-col items-center gap-2 justify-center mb-4">
+                <Logo className="h-14 w-14 text-primary" />
                 <h1 className="text-3xl font-bold font-headline text-primary">
                 Umma LuggageTrack
                 </h1>
