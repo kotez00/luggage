@@ -36,5 +36,3 @@ export function FirebaseClientProvider({ children }: { children: ReactNode }) {
 
   return <FirebaseProvider>{children}</FirebaseProvider>;
 }
-
-    

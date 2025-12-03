@@ -1,3 +1,4 @@
+
 #!/bin/bash
 
 # A simple script to add, commit, and push changes to GitHub.
